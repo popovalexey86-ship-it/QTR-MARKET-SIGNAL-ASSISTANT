@@ -329,6 +329,8 @@ def build_entry_feature_snapshot(
     ):
         raise ValueError("Entry telemetry inputs describe different trades.")
     flow = analysis.trade_flow
+    if flow.as_of > trade.planned_at:
+        raise ValueError("Entry telemetry CVD source is newer than decision_timestamp.")
     book = analysis.orderbook
     liquidity = analysis.liquidity
     market = analysis.market_state
@@ -392,9 +394,7 @@ def build_entry_feature_snapshot(
         absorption_aggressive_side=liquidity.absorption.aggressive_side,
         absorption_score=liquidity.absorption.score,
         absorption_aggressive_notional=liquidity.absorption.aggressive_notional,
-        absorption_aggressive_flow_ratio=(
-            liquidity.absorption.aggressive_flow_ratio
-        ),
+        absorption_aggressive_flow_ratio=(liquidity.absorption.aggressive_flow_ratio),
         absorption_favorable_price_move_bps=(
             liquidity.absorption.favorable_price_move_bps
         ),

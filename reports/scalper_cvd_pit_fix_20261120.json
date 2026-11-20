@@ -1,0 +1,1107 @@
+{
+  "schema_version": 1,
+  "acceptance": "PASS",
+  "worktree": "/opt/qtr/scalper-cvd-pit-fix",
+  "branch": "fix/scalper-cvd-pit-contract-v1",
+  "baseline": "5fce4c9b35b1e288342a4b0fdf2998e02ee72272",
+  "audit_inputs": {
+    "/opt/qtr/scalper-root-cause-audit/docs/scalper_root_cause_audit_20261120.md": "4dc86d093375a9e5e62d154aa8b59254fc317131fe6f376c7b4bec653bd763ef",
+    "/opt/qtr/scalper-root-cause-audit/reports/scalper_root_cause_audit_20261120.json": "c5f8b3db72eb39b6a00c3e083c5e4b871a18f1d80185324706855ab804ea58ac"
+  },
+  "task_sha256": "13acb63df710abebff6d8ebe1fe4047bf5e00853c4b2d17acbaae4db25d1ef27",
+  "invariant": "Every contributing market event has exchange_at <= requested as_of, otherwise fail closed. Exact boundary included.",
+  "confirmed_root_cause": {
+    "baseline_source": "data/trades.py:91-117,119-179,181-193",
+    "state": "Symbol-local latest cumulative process/day/episode caches updated at ingest/start_episode, read unchanged for older as_of",
+    "causal_path": "PublicTradeCollector ingests later trades into shared accumulator before pipeline dequeues earlier event; rolling fields filter timestamps, cached CVD did not. Not a cross-symbol or LONG/SHORT sign defect."
+  },
+  "corrected_path": "Clock-driven bounded arrival-prefix compaction -> explicit per-symbol watermark -> retained primary events filtered exchange_at<=as_of -> process/day/episode CVD -> immutable validated snapshot -> unchanged scoring -> guarded entry telemetry. No subtraction of future latest-state totals.",
+  "source_functions": {
+    "src/market_signal_assistant/qtr_micro_scalper/data/trades.py": {
+      "_cvd_total": [
+        68,
+        74
+      ],
+      "simulate_trade_flow": [
+        397,
+        433
+      ],
+      "_window": [
+        436,
+        443
+      ],
+      "_delta": [
+        446,
+        447
+      ],
+      "_signed_notional": [
+        450,
+        453
+      ],
+      "_normalize_symbol": [
+        456,
+        459
+      ],
+      "_normalize_timestamp": [
+        462,
+        467
+      ],
+      "accepted": [
+        32,
+        33
+      ],
+      "__init__": [
+        86,
+        115
+      ],
+      "retention": [
+        118,
+        119
+      ],
+      "ingest": [
+        121,
+        148
+      ],
+      "metrics": [
+        150,
+        218
+      ],
+      "start_episode": [
+        220,
+        237
+      ],
+      "event_count": [
+        239,
+        243
+      ],
+      "remove_symbol": [
+        245,
+        261
+      ],
+      "_episode_cvd_locked": [
+        263,
+        296
+      ],
+      "_check_capacity_state": [
+        298,
+        300
+      ],
+      "_check_symbol_capacity": [
+        302,
+        305
+      ],
+      "_now": [
+        307,
+        308
+      ],
+      "_prune_locked": [
+        310,
+        394
+      ]
+    },
+    "src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py": {
+      "build_entry_feature_snapshot": [
+        321,
+        427
+      ],
+      "serialize_entry_feature_snapshot": [
+        430,
+        443
+      ],
+      "_recovered_trade_id": [
+        446,
+        454
+      ],
+      "_utc": [
+        457,
+        460
+      ],
+      "_environment_bool": [
+        463,
+        472
+      ],
+      "from_environment": [
+        49,
+        61
+      ],
+      "__post_init__": [
+        152,
+        179
+      ],
+      "__init__": [
+        303,
+        304
+      ],
+      "path": [
+        219,
+        220
+      ],
+      "warnings": [
+        223,
+        225
+      ],
+      "metrics": [
+        228,
+        238
+      ],
+      "append": [
+        240,
+        256
+      ],
+      "_recover": [
+        258,
+        287
+      ],
+      "_remember": [
+        289,
+        293
+      ],
+      "_warn": [
+        295,
+        297
+      ],
+      "journal": [
+        307,
+        308
+      ],
+      "capture": [
+        310,
+        318
+      ]
+    }
+  },
+  "failing_before": {
+    "original_run": "1 failed, expected assertion -900 != +100 with delta_5s=+100",
+    "original_test_path": "tests/qtr_micro_scalper/test_cvd_pit.py (then moved unchanged in purpose into standalone baseline-compatible test_cvd_pit_regression.py)",
+    "current_replay": {
+      "unpatched": "EXPECTED_ASSERTION_FAILURE",
+      "failure": "E3 future state leaked into process CVD",
+      "patched": "PASS",
+      "test_file": "tests/qtr_micro_scalper/test_cvd_pit_regression.py"
+    },
+    "baseline_runtime_was_unmodified_at_original_run": true
+  },
+  "tests": {
+    "new_pit": 28,
+    "existing_modified_modules": 29,
+    "full_scalper": 645,
+    "full_repository": 1147,
+    "mypy": "PASS:96 source files",
+    "ruff_check_full_project": "PASS",
+    "ruff_format_changed_files": "PASS:6 Python files",
+    "syntax_compile_files": 180,
+    "global_format_check": {
+      "status": "PRE_EXISTING_FAILURE",
+      "unformatted_files": 81,
+      "all_identical_to_baseline": true,
+      "details": [
+        "src/market_signal_assistant/application/models.py",
+        "src/market_signal_assistant/application/presentation.py",
+        "src/market_signal_assistant/application/service.py",
+        "src/market_signal_assistant/cli.py",
+        "src/market_signal_assistant/engine.py",
+        "src/market_signal_assistant/inplay/audit.py",
+        "src/market_signal_assistant/inplay/early_discovery.py",
+        "src/market_signal_assistant/inplay/listings.py",
+        "src/market_signal_assistant/inplay/notifications.py",
+        "src/market_signal_assistant/inplay/safety.py",
+        "src/market_signal_assistant/inplay/service.py",
+        "src/market_signal_assistant/models.py",
+        "src/market_signal_assistant/news/bybit_provider.py",
+        "src/market_signal_assistant/news/classifier.py",
+        "src/market_signal_assistant/news/notifications.py",
+        "src/market_signal_assistant/providers/__init__.py",
+        "src/market_signal_assistant/providers/bybit_derivatives.py",
+        "src/market_signal_assistant/providers/bybit_liquidations.py",
+        "src/market_signal_assistant/qtr_micro_scalper/decision_journal.py",
+        "src/market_signal_assistant/qtr_micro_scalper/holding_experiment.py",
+        "src/market_signal_assistant/qtr_micro_scalper/holding_experiment_analytics.py",
+        "src/market_signal_assistant/qtr_micro_scalper/lifecycle_bridge.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/collector.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/liquidations_ws.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/trades_ws.py",
+        "src/market_signal_assistant/qtr_micro_scalper/micro_profit_analytics.py",
+        "src/market_signal_assistant/qtr_micro_scalper/micro_profit_experiment.py",
+        "src/market_signal_assistant/qtr_micro_scalper/observer.py",
+        "src/market_signal_assistant/qtr_micro_scalper/orchestrator.py",
+        "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+        "src/market_signal_assistant/qtr_micro_scalper/protected_runner_analytics.py",
+        "src/market_signal_assistant/qtr_micro_scalper/protected_runner_experiment.py",
+        "src/market_signal_assistant/qtr_micro_scalper/scoring.py",
+        "src/market_signal_assistant/qtr_micro_scalper/service.py",
+        "src/market_signal_assistant/qtr_micro_scalper/shadow_decision.py",
+        "src/market_signal_assistant/signals/fusion.py",
+        "src/market_signal_assistant/telegram/bot.py",
+        "src/market_signal_assistant/telegram/formatting.py",
+        "src/market_signal_assistant/telegram/parsing.py",
+        "tests/qtr_micro_scalper/live/test_adapters.py",
+        "tests/qtr_micro_scalper/test_analytics.py",
+        "tests/qtr_micro_scalper/test_decision_journal.py",
+        "tests/qtr_micro_scalper/test_dynamic_targets.py",
+        "tests/qtr_micro_scalper/test_entry_telemetry.py",
+        "tests/qtr_micro_scalper/test_holding_experiment.py",
+        "tests/qtr_micro_scalper/test_micro_profit_analytics.py",
+        "tests/qtr_micro_scalper/test_micro_profit_experiment.py",
+        "tests/qtr_micro_scalper/test_orchestrator.py",
+        "tests/qtr_micro_scalper/test_pipeline.py",
+        "tests/qtr_micro_scalper/test_protected_runner_analytics.py",
+        "tests/qtr_micro_scalper/test_protected_runner_experiment.py",
+        "tests/qtr_micro_scalper/test_scalper_cli.py",
+        "tests/qtr_micro_scalper/test_scoring.py",
+        "tests/qtr_micro_scalper/test_shadow_decision.py",
+        "tests/qtr_micro_scalper/test_shadow_deployment.py",
+        "tests/qtr_micro_scalper/test_shadow_runtime.py",
+        "tests/test_application_derivatives.py",
+        "tests/test_application_models.py",
+        "tests/test_application_presentation.py",
+        "tests/test_application_service.py",
+        "tests/test_bybit_derivatives.py",
+        "tests/test_bybit_liquidations.py",
+        "tests/test_catalog.py",
+        "tests/test_deploy_scripts.py",
+        "tests/test_derivatives_intelligence.py",
+        "tests/test_inplay_auto.py",
+        "tests/test_inplay_early_discovery.py",
+        "tests/test_inplay_notifications.py",
+        "tests/test_inplay_safety.py",
+        "tests/test_inplay_service.py",
+        "tests/test_inplay_telegram.py",
+        "tests/test_inplay_timing_audit.py",
+        "tests/test_news_auto.py",
+        "tests/test_news_classification_regression.py",
+        "tests/test_news_live_regression.py",
+        "tests/test_news_notifications.py",
+        "tests/test_news_telegram.py",
+        "tests/test_screening_cli.py",
+        "tests/test_telegram.py",
+        "tests/test_web.py"
+      ]
+    },
+    "pytest_warning": "Existing pytest-asyncio unset loop-scope deprecation; no configuration changed.",
+    "initial_mypy_environment_issue": "telegram.ext unavailable until repository-declared python-telegram-bot>=22.8,<23 installed only in isolated .venv; final mypy PASS."
+  },
+  "resources": {
+    "baseline_regression": {
+      "unpatched": "EXPECTED_ASSERTION_FAILURE",
+      "failure": "E3 future state leaked into process CVD",
+      "patched": "PASS",
+      "test_file": "tests/qtr_micro_scalper/test_cvd_pit_regression.py"
+    },
+    "baseline_no_future_parity": {
+      "snapshots": 6000,
+      "fields_compared": "all TradeFlowMetrics fields, exact equality",
+      "future_events": 0,
+      "out_of_order": true,
+      "compaction": true,
+      "utc_days_crossed": 3,
+      "episode_reinitializations": 2,
+      "seed": 20261120,
+      "baseline": "5fce4c9b35b1e288342a4b0fdf2998e02ee72272"
+    },
+    "checkpoints": [
+      {
+        "events_processed": 10000,
+        "retained_events": 76,
+        "dedup_identity_entries": 76,
+        "process_prefixes": 1,
+        "day_prefixes": 1,
+        "episode_prefixes": 1,
+        "rss_max_mib": 33.62109375,
+        "process_cvd": 10000.0
+      },
+      {
+        "events_processed": 50000,
+        "retained_events": 76,
+        "dedup_identity_entries": 76,
+        "process_prefixes": 1,
+        "day_prefixes": 1,
+        "episode_prefixes": 1,
+        "rss_max_mib": 33.62109375,
+        "process_cvd": 50000.0
+      },
+      {
+        "events_processed": 100000,
+        "retained_events": 76,
+        "dedup_identity_entries": 76,
+        "process_prefixes": 1,
+        "day_prefixes": 1,
+        "episode_prefixes": 1,
+        "rss_max_mib": 33.62109375,
+        "process_cvd": 100000.0
+      }
+    ],
+    "bounds": {
+      "max_events": 100000,
+      "max_symbols": 128,
+      "max_dedup_identity_entries": 100000,
+      "prefix_scalars_per_symbol": 3,
+      "extra_episode_seed_count_per_symbol": 1,
+      "retention_seconds": 75.0
+    },
+    "elapsed_seconds": 1.5398461241275072,
+    "peak_rss_mib": 33.62109375,
+    "history_journals_opened": 0
+  },
+  "downstream_consumers": [
+    {
+      "file": "live/trades_ws.py",
+      "lines": "46-52",
+      "consumer": "PublicTradeCollector.handle_payload",
+      "verified": "Ingests shared accumulator before event_sink; original race reaches one corrected metrics API; no CVD private-state reads."
+    },
+    {
+      "file": "pipeline.py",
+      "lines": "327-341,836,1089-1130",
+      "consumer": "with_live_collectors / _process_locked / _prepare_analysis",
+      "verified": "Same accumulator instance; as_of=max(exchange_at,received_at), then metrics(symbol,as_of). No alternate cumulative state."
+    },
+    {
+      "file": "data/market_state.py",
+      "lines": "297-329,418-435",
+      "consumer": "_combine_metrics / _validate_inputs",
+      "verified": "Copies corrected immutable process/day/episode fields; rejects source as_of after assessed_at; no latest-state reconstruction."
+    },
+    {
+      "file": "snapshot.py",
+      "lines": "108-173,268-298",
+      "consumer": "MicrostructureSnapshotBuilder / _validate_timestamps",
+      "verified": "Rejects future component timestamps and >1second inter-component skew before admission."
+    },
+    {
+      "file": "scoring.py",
+      "lines": "294-308",
+      "consumer": "_trade_flow_raw",
+      "verified": "Reads only supplied TradeFlowMetrics CVD fields; weights/sign interpretation unchanged."
+    },
+    {
+      "file": "orchestrator.py",
+      "lines": "397-469,495-504",
+      "consumer": "_analyze_locked",
+      "verified": "Builds/validates snapshot before scoring; decision journal receives corrected derived score; telemetry gets same analysis."
+    },
+    {
+      "file": "shadow_runtime.py",
+      "lines": "208-278",
+      "consumer": "_process_snapshot_locked",
+      "verified": "Re-scores the supplied validated bundle; no accumulator/latest-cache bypass."
+    },
+    {
+      "file": "entry_telemetry.py",
+      "lines": "310-318,321-427 (guard332-333; fields366-368)",
+      "consumer": "capture / build_entry_feature_snapshot",
+      "verified": "Copies corrected flow fields; added source as_of<=planned_at guard also protects standalone serializer; feature schema remains1."
+    },
+    {
+      "file": "data/models.py",
+      "lines": "199-201,323-325",
+      "consumer": "Normalized snapshot optional CVD fields",
+      "verified": "Value container/finite validation only; no separate mutable cumulative implementation in live path."
+    },
+    {
+      "file": "data/trades.py",
+      "lines": "397-433",
+      "consumer": "simulate_trade_flow",
+      "verified": "Uses same accumulator API. Existing offline helper sorts its supplied iterable; not a live journal reader, unchanged, never used for large-history validation here."
+    },
+    {
+      "file": "data/liquidity.py / protected_runner_experiment.py / micro_profit_experiment.py / operator_events.py / control_plane.py",
+      "lines": "package-wide CVD symbol search",
+      "consumer": "Indirect analysis/analytics consumers",
+      "verified": "No private CVD caches or cumulative reconstitution. Existing event/score observations only; algorithms unchanged."
+    }
+  ],
+  "semantic_checks": {
+    "compiled_python_files": 180,
+    "protected_ast_definitions_unchanged": [
+      "IngestStatus",
+      "IngestResult",
+      "TradeFlowMetrics",
+      "TradeFlowSimulation",
+      "simulate_trade_flow",
+      "_window",
+      "_delta",
+      "_signed_notional",
+      "_normalize_symbol",
+      "_normalize_timestamp"
+    ],
+    "runtime_changed_files": [
+      "src/market_signal_assistant/qtr_micro_scalper/data/trades.py",
+      "src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py"
+    ],
+    "global_format_baseline_unformatted_files": [
+      "src/market_signal_assistant/application/models.py",
+      "src/market_signal_assistant/application/presentation.py",
+      "src/market_signal_assistant/application/service.py",
+      "src/market_signal_assistant/cli.py",
+      "src/market_signal_assistant/engine.py",
+      "src/market_signal_assistant/inplay/audit.py",
+      "src/market_signal_assistant/inplay/early_discovery.py",
+      "src/market_signal_assistant/inplay/listings.py",
+      "src/market_signal_assistant/inplay/notifications.py",
+      "src/market_signal_assistant/inplay/safety.py",
+      "src/market_signal_assistant/inplay/service.py",
+      "src/market_signal_assistant/models.py",
+      "src/market_signal_assistant/news/bybit_provider.py",
+      "src/market_signal_assistant/news/classifier.py",
+      "src/market_signal_assistant/news/notifications.py",
+      "src/market_signal_assistant/providers/__init__.py",
+      "src/market_signal_assistant/providers/bybit_derivatives.py",
+      "src/market_signal_assistant/providers/bybit_liquidations.py",
+      "src/market_signal_assistant/qtr_micro_scalper/decision_journal.py",
+      "src/market_signal_assistant/qtr_micro_scalper/holding_experiment.py",
+      "src/market_signal_assistant/qtr_micro_scalper/holding_experiment_analytics.py",
+      "src/market_signal_assistant/qtr_micro_scalper/lifecycle_bridge.py",
+      "src/market_signal_assistant/qtr_micro_scalper/live/collector.py",
+      "src/market_signal_assistant/qtr_micro_scalper/live/liquidations_ws.py",
+      "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+      "src/market_signal_assistant/qtr_micro_scalper/live/trades_ws.py",
+      "src/market_signal_assistant/qtr_micro_scalper/micro_profit_analytics.py",
+      "src/market_signal_assistant/qtr_micro_scalper/micro_profit_experiment.py",
+      "src/market_signal_assistant/qtr_micro_scalper/observer.py",
+      "src/market_signal_assistant/qtr_micro_scalper/orchestrator.py",
+      "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+      "src/market_signal_assistant/qtr_micro_scalper/protected_runner_analytics.py",
+      "src/market_signal_assistant/qtr_micro_scalper/protected_runner_experiment.py",
+      "src/market_signal_assistant/qtr_micro_scalper/scoring.py",
+      "src/market_signal_assistant/qtr_micro_scalper/service.py",
+      "src/market_signal_assistant/qtr_micro_scalper/shadow_decision.py",
+      "src/market_signal_assistant/signals/fusion.py",
+      "src/market_signal_assistant/telegram/bot.py",
+      "src/market_signal_assistant/telegram/formatting.py",
+      "src/market_signal_assistant/telegram/parsing.py",
+      "tests/qtr_micro_scalper/live/test_adapters.py",
+      "tests/qtr_micro_scalper/test_analytics.py",
+      "tests/qtr_micro_scalper/test_decision_journal.py",
+      "tests/qtr_micro_scalper/test_dynamic_targets.py",
+      "tests/qtr_micro_scalper/test_entry_telemetry.py",
+      "tests/qtr_micro_scalper/test_holding_experiment.py",
+      "tests/qtr_micro_scalper/test_micro_profit_analytics.py",
+      "tests/qtr_micro_scalper/test_micro_profit_experiment.py",
+      "tests/qtr_micro_scalper/test_orchestrator.py",
+      "tests/qtr_micro_scalper/test_pipeline.py",
+      "tests/qtr_micro_scalper/test_protected_runner_analytics.py",
+      "tests/qtr_micro_scalper/test_protected_runner_experiment.py",
+      "tests/qtr_micro_scalper/test_scalper_cli.py",
+      "tests/qtr_micro_scalper/test_scoring.py",
+      "tests/qtr_micro_scalper/test_shadow_decision.py",
+      "tests/qtr_micro_scalper/test_shadow_deployment.py",
+      "tests/qtr_micro_scalper/test_shadow_runtime.py",
+      "tests/test_application_derivatives.py",
+      "tests/test_application_models.py",
+      "tests/test_application_presentation.py",
+      "tests/test_application_service.py",
+      "tests/test_bybit_derivatives.py",
+      "tests/test_bybit_liquidations.py",
+      "tests/test_catalog.py",
+      "tests/test_deploy_scripts.py",
+      "tests/test_derivatives_intelligence.py",
+      "tests/test_inplay_auto.py",
+      "tests/test_inplay_early_discovery.py",
+      "tests/test_inplay_notifications.py",
+      "tests/test_inplay_safety.py",
+      "tests/test_inplay_service.py",
+      "tests/test_inplay_telegram.py",
+      "tests/test_inplay_timing_audit.py",
+      "tests/test_news_auto.py",
+      "tests/test_news_classification_regression.py",
+      "tests/test_news_live_regression.py",
+      "tests/test_news_notifications.py",
+      "tests/test_news_telegram.py",
+      "tests/test_screening_cli.py",
+      "tests/test_telegram.py",
+      "tests/test_web.py"
+    ],
+    "all_format_deviations_unchanged_from_baseline": true,
+    "entry_telemetry_ast_unchanged_except_timestamp_guard": true,
+    "unchanged_source_files": 94,
+    "source_hashes": {
+      "src/market_signal_assistant/__init__.py": {
+        "baseline_sha256": "4eed3c39fbec43ffd131d215190dd6e424d50f596327a6676e261eacd6f79156",
+        "current_sha256": "4eed3c39fbec43ffd131d215190dd6e424d50f596327a6676e261eacd6f79156",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/composition.py": {
+        "baseline_sha256": "d9569707a9fb3bfebb37b33276d528894158cbf58df32155975b49a869118e33",
+        "current_sha256": "d9569707a9fb3bfebb37b33276d528894158cbf58df32155975b49a869118e33",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/indicators.py": {
+        "baseline_sha256": "0c7036a4fe93a48fd1276e809774b7f21bf29ca5e7b6a332b1006fce83a1a954",
+        "current_sha256": "0c7036a4fe93a48fd1276e809774b7f21bf29ca5e7b6a332b1006fce83a1a954",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/localized_argparse.py": {
+        "baseline_sha256": "6443339c55296cfd796c487fca66a2440342fe8988a1dfc7a52f6a311c00ed3f",
+        "current_sha256": "6443339c55296cfd796c487fca66a2440342fe8988a1dfc7a52f6a311c00ed3f",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/models.py": {
+        "baseline_sha256": "73cca65b72e62d6ddb7672ee7973fcdee54701067b49cf75bee27105c59193eb",
+        "current_sha256": "73cca65b72e62d6ddb7672ee7973fcdee54701067b49cf75bee27105c59193eb",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/screening.py": {
+        "baseline_sha256": "4317fffb92c2b24336f8ecc1f7646decd854fbadc24f94834069ef56063102f5",
+        "current_sha256": "4317fffb92c2b24336f8ecc1f7646decd854fbadc24f94834069ef56063102f5",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/settings.py": {
+        "baseline_sha256": "2f10f317b735137b25a1c6029d94326d1c3379a231caabea864e0a8ca9792608",
+        "current_sha256": "2f10f317b735137b25a1c6029d94326d1c3379a231caabea864e0a8ca9792608",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/catalog.py": {
+        "baseline_sha256": "a8ba63196e2cd679163903b4ac0a2c35b668f342b172c0c166ef883440f9bffd",
+        "current_sha256": "a8ba63196e2cd679163903b4ac0a2c35b668f342b172c0c166ef883440f9bffd",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/engine.py": {
+        "baseline_sha256": "ea3a56df4a4c8356ecac2d2f7bc4aa57459c9262e190b52e9aa2e666ffc9a426",
+        "current_sha256": "ea3a56df4a4c8356ecac2d2f7bc4aa57459c9262e190b52e9aa2e666ffc9a426",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/cli.py": {
+        "baseline_sha256": "a9892bd78b2c9a610cb5e5161e77f21ef55d353e02fd0500662bf2b5e6ef14a1",
+        "current_sha256": "a9892bd78b2c9a610cb5e5161e77f21ef55d353e02fd0500662bf2b5e6ef14a1",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/service.py": {
+        "baseline_sha256": "39e384f15acab267f46931338982a8e5446bdc1a2fe740b6fb16a6a2918d04f8",
+        "current_sha256": "39e384f15acab267f46931338982a8e5446bdc1a2fe740b6fb16a6a2918d04f8",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/early_discovery.py": {
+        "baseline_sha256": "3ca5d7ad15662dfe46bd647f47d9fee716e5570b4fbc2b3552e8a030a317e588",
+        "current_sha256": "3ca5d7ad15662dfe46bd647f47d9fee716e5570b4fbc2b3552e8a030a317e588",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/__init__.py": {
+        "baseline_sha256": "cfeefa401993d99fea7f2308284365894002012639f4155b52b80b9000cdd617",
+        "current_sha256": "cfeefa401993d99fea7f2308284365894002012639f4155b52b80b9000cdd617",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/early_discovery_audit_analyzer.py": {
+        "baseline_sha256": "d3a723683243fca7f9481b2bf339162873b74dfb2cbed70c828369b913920a80",
+        "current_sha256": "d3a723683243fca7f9481b2bf339162873b74dfb2cbed70c828369b913920a80",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/notifications.py": {
+        "baseline_sha256": "9fc63725d37ff43f61b0b3055073948c04f1bed41abc00ec3205f495ca937fd5",
+        "current_sha256": "9fc63725d37ff43f61b0b3055073948c04f1bed41abc00ec3205f495ca937fd5",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/models.py": {
+        "baseline_sha256": "13764c48f5b5ed250340b8bf19e1519d8c243567717ae17c725d995356ba4170",
+        "current_sha256": "13764c48f5b5ed250340b8bf19e1519d8c243567717ae17c725d995356ba4170",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/listings.py": {
+        "baseline_sha256": "a550acd9b630dade0ab3a0529e0f9959f8b92acd761a4f413796a929bac2aba0",
+        "current_sha256": "a550acd9b630dade0ab3a0529e0f9959f8b92acd761a4f413796a929bac2aba0",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/audit.py": {
+        "baseline_sha256": "ba33e859fccdad34d29116cef8eedc73db67d716ba7edc6e96ffbebc8a1c6398",
+        "current_sha256": "ba33e859fccdad34d29116cef8eedc73db67d716ba7edc6e96ffbebc8a1c6398",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/early_discovery_v2.py": {
+        "baseline_sha256": "86988f9b92c35194144bf734bd3c0087588839fceb94f4361a17765d7d80cc95",
+        "current_sha256": "86988f9b92c35194144bf734bd3c0087588839fceb94f4361a17765d7d80cc95",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/inplay/safety.py": {
+        "baseline_sha256": "4c8c5a631c7f8a835357c8f968447a0f1399b1c01cf3407dc3de9ff13936612c",
+        "current_sha256": "4c8c5a631c7f8a835357c8f968447a0f1399b1c01cf3407dc3de9ff13936612c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/providers/bybit_liquidations.py": {
+        "baseline_sha256": "97aaebf2d4b08d85689552e9a045a4e8c53f5f1f132cdba5ac5f51ebb7f286fd",
+        "current_sha256": "97aaebf2d4b08d85689552e9a045a4e8c53f5f1f132cdba5ac5f51ebb7f286fd",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/providers/__init__.py": {
+        "baseline_sha256": "a92e5741c5437ff796e65b4808a72f05abc071224dc0f3ee8916e9aed46994b5",
+        "current_sha256": "a92e5741c5437ff796e65b4808a72f05abc071224dc0f3ee8916e9aed46994b5",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/providers/bybit_derivatives.py": {
+        "baseline_sha256": "16c1292f8856646e9a62a99eb354147c094a5a21c9785288f36a00a9c1a1c37d",
+        "current_sha256": "16c1292f8856646e9a62a99eb354147c094a5a21c9785288f36a00a9c1a1c37d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/signals/__init__.py": {
+        "baseline_sha256": "edb29c6b608cd6fccf41beabe56adbcd996a613cd86a2c85c1bdee298def7893",
+        "current_sha256": "edb29c6b608cd6fccf41beabe56adbcd996a613cd86a2c85c1bdee298def7893",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/signals/fusion.py": {
+        "baseline_sha256": "98be65e5d88bb7b4334c47bea5ccf69d5ebc58a55dc66762e09939ad99f1fc94",
+        "current_sha256": "98be65e5d88bb7b4334c47bea5ccf69d5ebc58a55dc66762e09939ad99f1fc94",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/application/service.py": {
+        "baseline_sha256": "da45f1df8eb80a2af95f970f6da35a614ee0e8dbb287da931d4be38899d5805d",
+        "current_sha256": "da45f1df8eb80a2af95f970f6da35a614ee0e8dbb287da931d4be38899d5805d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/application/__init__.py": {
+        "baseline_sha256": "9d2619658ed4b8b376e5ccc5f813b37b9f50dcc0a942d9781bd0d6fe29dfe779",
+        "current_sha256": "9d2619658ed4b8b376e5ccc5f813b37b9f50dcc0a942d9781bd0d6fe29dfe779",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/application/presentation.py": {
+        "baseline_sha256": "06fe30e21480d52dd2a0ff1c209877b2dfbe5074b727b62eb5e1e8c7f3b93da1",
+        "current_sha256": "06fe30e21480d52dd2a0ff1c209877b2dfbe5074b727b62eb5e1e8c7f3b93da1",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/application/models.py": {
+        "baseline_sha256": "337607556ee641ceee4abc2bb73d28089a5183a0189a6970544673eb9d4ba584",
+        "current_sha256": "337607556ee641ceee4abc2bb73d28089a5183a0189a6970544673eb9d4ba584",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/derivatives/__init__.py": {
+        "baseline_sha256": "be6121bda4e6a06622cdb22243758ba5c17365a551a73e0c9f340a760556d98f",
+        "current_sha256": "be6121bda4e6a06622cdb22243758ba5c17365a551a73e0c9f340a760556d98f",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/derivatives/provider.py": {
+        "baseline_sha256": "2bc3d5281583687a2a00ba696e5976acc3a7043b89a1b7d1a6cee94b06350d23",
+        "current_sha256": "2bc3d5281583687a2a00ba696e5976acc3a7043b89a1b7d1a6cee94b06350d23",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/derivatives/models.py": {
+        "baseline_sha256": "52e18b2c6d0fe2feb14aedc434b2ab0555d96dc7953388f7e0e703022fbc22a1",
+        "current_sha256": "52e18b2c6d0fe2feb14aedc434b2ab0555d96dc7953388f7e0e703022fbc22a1",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/derivatives/intelligence.py": {
+        "baseline_sha256": "4b683bda54c081b1b68438b117f87bb170bf00eab78dbec1f0e71ebce909d0eb",
+        "current_sha256": "4b683bda54c081b1b68438b117f87bb170bf00eab78dbec1f0e71ebce909d0eb",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/service.py": {
+        "baseline_sha256": "6da71fc4fb2c9a8c8969b9e3adbb219b4abd26dfb837ca9ae12453d747e3a9c0",
+        "current_sha256": "6da71fc4fb2c9a8c8969b9e3adbb219b4abd26dfb837ca9ae12453d747e3a9c0",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/__init__.py": {
+        "baseline_sha256": "453ba2b226a1a9e67c61127c316aa47f6aed44442c034032463ed4e8c397a9f9",
+        "current_sha256": "453ba2b226a1a9e67c61127c316aa47f6aed44442c034032463ed4e8c397a9f9",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/provider.py": {
+        "baseline_sha256": "969f0bde884bec9a355c7076e4cecaf9b93b62a0b4cf7ac64897b3c0b10cc6f4",
+        "current_sha256": "969f0bde884bec9a355c7076e4cecaf9b93b62a0b4cf7ac64897b3c0b10cc6f4",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/notifications.py": {
+        "baseline_sha256": "c97ec6501caf0b8e04469cd425c98b563026dc46faec7957d5ba804f168c56f7",
+        "current_sha256": "c97ec6501caf0b8e04469cd425c98b563026dc46faec7957d5ba804f168c56f7",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/classifier.py": {
+        "baseline_sha256": "350b85f1eb020e78341e2d2473cff0daa1788fba163f1c50a7b0318ea7e6fa8d",
+        "current_sha256": "350b85f1eb020e78341e2d2473cff0daa1788fba163f1c50a7b0318ea7e6fa8d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/models.py": {
+        "baseline_sha256": "ff6644e2d0468ab77412304f249b82ed29bc0130734345961cf3ec0cbb98bba7",
+        "current_sha256": "ff6644e2d0468ab77412304f249b82ed29bc0130734345961cf3ec0cbb98bba7",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/news/bybit_provider.py": {
+        "baseline_sha256": "dffb03f5b74fb127c3f0a01d2b14fe4ca56dee9ba3223c1dda21e56d2616269a",
+        "current_sha256": "dffb03f5b74fb127c3f0a01d2b14fe4ca56dee9ba3223c1dda21e56d2616269a",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/web/__init__.py": {
+        "baseline_sha256": "1f060ffc8ac367945593f89ec269c6344a8b9f5c881158b3fe167036275d0d3f",
+        "current_sha256": "1f060ffc8ac367945593f89ec269c6344a8b9f5c881158b3fe167036275d0d3f",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/web/app.py": {
+        "baseline_sha256": "46241b62b8f57b9b2986306b04ad022617e567d1b0ce48717b1afb8836f7a216",
+        "current_sha256": "46241b62b8f57b9b2986306b04ad022617e567d1b0ce48717b1afb8836f7a216",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/web/dashboard.py": {
+        "baseline_sha256": "de3ae13917b773250d08c3067b74378ec1022c326c98f770593b1dfc004321d3",
+        "current_sha256": "de3ae13917b773250d08c3067b74378ec1022c326c98f770593b1dfc004321d3",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/inplay_early_discovery.py": {
+        "baseline_sha256": "c21c62713465d64fb135343ab25c5af7ff1150dd98338f7b89d32f192cc4e618",
+        "current_sha256": "c21c62713465d64fb135343ab25c5af7ff1150dd98338f7b89d32f192cc4e618",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/inplay_timing_audit.py": {
+        "baseline_sha256": "2cadb7c8c8056a3a0d69a99211fed027a9258c2bf458b6f709d5a321daf53620",
+        "current_sha256": "2cadb7c8c8056a3a0d69a99211fed027a9258c2bf458b6f709d5a321daf53620",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/news_auto.py": {
+        "baseline_sha256": "decc08631040afbaa8fa7a942617dcaf974399bcd0b4e3f128f180f845c4e666",
+        "current_sha256": "decc08631040afbaa8fa7a942617dcaf974399bcd0b4e3f128f180f845c4e666",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/__init__.py": {
+        "baseline_sha256": "9ef53c682ad3fdd015c700e816cef5fbeadb9d1f7f3939a525b127991ebe289d",
+        "current_sha256": "9ef53c682ad3fdd015c700e816cef5fbeadb9d1f7f3939a525b127991ebe289d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/scalper_formatting.py": {
+        "baseline_sha256": "acabb69c73b675a591bec9124a39bcd735d4ad278cf3400d5ee8e97cad0cabd8",
+        "current_sha256": "acabb69c73b675a591bec9124a39bcd735d4ad278cf3400d5ee8e97cad0cabd8",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/formatting.py": {
+        "baseline_sha256": "c14b3f8489fbf7ba4b103fd1a14a778909ff5b468ee5e00dd6bb4f51af59bbd0",
+        "current_sha256": "c14b3f8489fbf7ba4b103fd1a14a778909ff5b468ee5e00dd6bb4f51af59bbd0",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/scalper_commands.py": {
+        "baseline_sha256": "63d86cfdc6cc2128f8c265696672702755f91f299bab43e40d58d7501794e222",
+        "current_sha256": "63d86cfdc6cc2128f8c265696672702755f91f299bab43e40d58d7501794e222",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/bot.py": {
+        "baseline_sha256": "a08b119ecc058e7e0b49b75a96cc09d5c23abdf463c0265e01761294a163abcf",
+        "current_sha256": "a08b119ecc058e7e0b49b75a96cc09d5c23abdf463c0265e01761294a163abcf",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/inplay_auto.py": {
+        "baseline_sha256": "17bc2960c6e69945475094c7d4c8a1a61966686eea2c7bc01cec46e34d7e17da",
+        "current_sha256": "17bc2960c6e69945475094c7d4c8a1a61966686eea2c7bc01cec46e34d7e17da",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/telegram/parsing.py": {
+        "baseline_sha256": "c73fe3fe16c3fb9838874ca1c0f9bf3a78456bcc31c550b7f6e4fc15d56da2c9",
+        "current_sha256": "c73fe3fe16c3fb9838874ca1c0f9bf3a78456bcc31c550b7f6e4fc15d56da2c9",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/service.py": {
+        "baseline_sha256": "bff3cc52b0794f6c6ffa6967968deb6fb33b7a77f18e424b8e7f9dab77be1229",
+        "current_sha256": "bff3cc52b0794f6c6ffa6967968deb6fb33b7a77f18e424b8e7f9dab77be1229",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/holding_experiment_analytics.py": {
+        "baseline_sha256": "06e51ecdc3ccb16e78853fc483c75825b2d106ca9672a9f14fbbde8fb5002314",
+        "current_sha256": "06e51ecdc3ccb16e78853fc483c75825b2d106ca9672a9f14fbbde8fb5002314",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/legacy_recovery.py": {
+        "baseline_sha256": "a63cb064ddfc8532cd02a2c94432aa6345dfeffac5738a00b6384f9f4ac27645",
+        "current_sha256": "a63cb064ddfc8532cd02a2c94432aa6345dfeffac5738a00b6384f9f4ac27645",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/price_context_adapter.py": {
+        "baseline_sha256": "b05b9945e5c928ba668d26f6ef853e8350a56c770434fd1bc57a164e91b93d28",
+        "current_sha256": "b05b9945e5c928ba668d26f6ef853e8350a56c770434fd1bc57a164e91b93d28",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/dynamic_targets.py": {
+        "baseline_sha256": "e8a0357a110840219be66a77976ddae3eea822206fee19eae48074da62715cb8",
+        "current_sha256": "e8a0357a110840219be66a77976ddae3eea822206fee19eae48074da62715cb8",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/__init__.py": {
+        "baseline_sha256": "11e28fd7204de746aa0ca77e49d20ad082e395de1ce5a3a58836b8907f0f0679",
+        "current_sha256": "11e28fd7204de746aa0ca77e49d20ad082e395de1ce5a3a58836b8907f0f0679",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/setup_context.py": {
+        "baseline_sha256": "9393c41106e7cff62caf2c1802f9371d0c862f912abfe9d560d59c700cb4303e",
+        "current_sha256": "9393c41106e7cff62caf2c1802f9371d0c862f912abfe9d560d59c700cb4303e",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/scoring.py": {
+        "baseline_sha256": "4eb6c044fa1d81c1c17d0d6d2cf2f487b229a0252181673b278ce32adcfb25f4",
+        "current_sha256": "4eb6c044fa1d81c1c17d0d6d2cf2f487b229a0252181673b278ce32adcfb25f4",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py": {
+        "baseline_sha256": "ffadfb0ca2a3a4e79a1a72579fb26e2e462a45136b2189049c137daaaa6f6ac8",
+        "current_sha256": "e51816dbd9a9fe8019ec6a153fd9e8d5c82044c2a9997152beb157ff79c2845f",
+        "unchanged": false
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/control_plane.py": {
+        "baseline_sha256": "d137c5a7d935dc7b6b241963c438c7ab3bec2e16f6872a2fe59c3274f347a54d",
+        "current_sha256": "d137c5a7d935dc7b6b241963c438c7ab3bec2e16f6872a2fe59c3274f347a54d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/micro_profit_experiment.py": {
+        "baseline_sha256": "c362ad063d49f25e906d1b21e1f5dcfbaa04f8214aa08695ef80eda3577d3e52",
+        "current_sha256": "c362ad063d49f25e906d1b21e1f5dcfbaa04f8214aa08695ef80eda3577d3e52",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/decision_journal.py": {
+        "baseline_sha256": "04c830ca310b492fd143a12b03aa528eb7f942ef4b9d69db7cd76cde4b69130c",
+        "current_sha256": "04c830ca310b492fd143a12b03aa528eb7f942ef4b9d69db7cd76cde4b69130c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/inplay_bridge.py": {
+        "baseline_sha256": "1b80c9d7b537d5f26d43a97c6db12177f54a37810843b5ff72c2233f408d7d9a",
+        "current_sha256": "1b80c9d7b537d5f26d43a97c6db12177f54a37810843b5ff72c2233f408d7d9a",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/shadow_journal_index.py": {
+        "baseline_sha256": "292ef85418818f7715c17dc26d0c23c42b58fc8119f05c1f63f60cf956c26483",
+        "current_sha256": "292ef85418818f7715c17dc26d0c23c42b58fc8119f05c1f63f60cf956c26483",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/shadow_runtime.py": {
+        "baseline_sha256": "1ec4666c3bf2594d0d6689b32d202abf2d5792759664b5dc2ae22bd9d611b3f5",
+        "current_sha256": "1ec4666c3bf2594d0d6689b32d202abf2d5792759664b5dc2ae22bd9d611b3f5",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/operator_events.py": {
+        "baseline_sha256": "ab5c64b374febfd78bbf28bb337e4064f0ce15915ac29d8daabd053939fd339a",
+        "current_sha256": "ab5c64b374febfd78bbf28bb337e4064f0ce15915ac29d8daabd053939fd339a",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/snapshot.py": {
+        "baseline_sha256": "735fa6888e7d5f0b32cd27025be413f2f55e99305385e1b8313d41e50a22339c",
+        "current_sha256": "735fa6888e7d5f0b32cd27025be413f2f55e99305385e1b8313d41e50a22339c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/protected_runner_experiment.py": {
+        "baseline_sha256": "9b7b042bb040b7fa81a6bcf0d5cd6e5e5ceb214fe08b2af0bce6ccb34919ca2d",
+        "current_sha256": "9b7b042bb040b7fa81a6bcf0d5cd6e5e5ceb214fe08b2af0bce6ccb34919ca2d",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/micro_profit_analytics.py": {
+        "baseline_sha256": "f9d546d460afe3c98baea1e0542d26eb383dcb73919759c79ea893d0d67a6505",
+        "current_sha256": "f9d546d460afe3c98baea1e0542d26eb383dcb73919759c79ea893d0d67a6505",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/shadow_journal.py": {
+        "baseline_sha256": "f75ba4c52668a3c79520f1527f4836bb9575d9dc0c6a42ff8b2b9ac142b54ea3",
+        "current_sha256": "f75ba4c52668a3c79520f1527f4836bb9575d9dc0c6a42ff8b2b9ac142b54ea3",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/control_store.py": {
+        "baseline_sha256": "685b05bf418eb0e92c7402299a44d4fe9987b6e05e35bed9ce033e72df45b129",
+        "current_sha256": "685b05bf418eb0e92c7402299a44d4fe9987b6e05e35bed9ce033e72df45b129",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/observer.py": {
+        "baseline_sha256": "a8138a53f554e5d25944371dd8e65af968db366e688e594614bab729abb575d9",
+        "current_sha256": "a8138a53f554e5d25944371dd8e65af968db366e688e594614bab729abb575d9",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/pipeline.py": {
+        "baseline_sha256": "6cd1b5abcbc7bd90835a84ee12923a054a79af6a4106e42d8a57370bbbe49f65",
+        "current_sha256": "6cd1b5abcbc7bd90835a84ee12923a054a79af6a4106e42d8a57370bbbe49f65",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/lifecycle_bridge.py": {
+        "baseline_sha256": "5175324f3768be1be84ba033d259402b932dd8bdd34ede99ff6908ad33e9e5ff",
+        "current_sha256": "5175324f3768be1be84ba033d259402b932dd8bdd34ede99ff6908ad33e9e5ff",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/control_models.py": {
+        "baseline_sha256": "5817a87e3324c1b2ef8350b704eda84d516a73f0e725a3e870073e0746e76956",
+        "current_sha256": "5817a87e3324c1b2ef8350b704eda84d516a73f0e725a3e870073e0746e76956",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/analytics.py": {
+        "baseline_sha256": "fd6253d1d218857a926e211ff24e17ac034a2f89a486738a7359a1acbe0e3684",
+        "current_sha256": "fd6253d1d218857a926e211ff24e17ac034a2f89a486738a7359a1acbe0e3684",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/metrics.py": {
+        "baseline_sha256": "afc3013bb5a1d340c7d55c5b01d0492e2e3848e4b979fe8fb373d3ba351e14f2",
+        "current_sha256": "afc3013bb5a1d340c7d55c5b01d0492e2e3848e4b979fe8fb373d3ba351e14f2",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/shadow_decision.py": {
+        "baseline_sha256": "9d47dfb1bfe568574d1375bb4a905b3ed92255a4601f0e2a0f5f2fb1d924f7fd",
+        "current_sha256": "9d47dfb1bfe568574d1375bb4a905b3ed92255a4601f0e2a0f5f2fb1d924f7fd",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/orchestrator.py": {
+        "baseline_sha256": "3ab4e78de16a8544c415fd356358e1e40edf4d239c4df59f30336c73dc46a63c",
+        "current_sha256": "3ab4e78de16a8544c415fd356358e1e40edf4d239c4df59f30336c73dc46a63c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/protected_runner_analytics.py": {
+        "baseline_sha256": "011d9413da06ad74fe5b55bb7c81a8607ff81a7c89fb105c6c0945912c4814e2",
+        "current_sha256": "011d9413da06ad74fe5b55bb7c81a8607ff81a7c89fb105c6c0945912c4814e2",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/holding_experiment.py": {
+        "baseline_sha256": "63fafb205122474b41ac2f712b8a06045a4efe57d64dcbb12e29a869c96ecd3a",
+        "current_sha256": "63fafb205122474b41ac2f712b8a06045a4efe57d64dcbb12e29a869c96ecd3a",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/cli.py": {
+        "baseline_sha256": "6edfe0d15c1e57669ac865b082967fb79c02e7a25a62474f9031d06d93fc3e76",
+        "current_sha256": "6edfe0d15c1e57669ac865b082967fb79c02e7a25a62474f9031d06d93fc3e76",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/__init__.py": {
+        "baseline_sha256": "7dde3ca6d5a353a90a30a805e00ac7e34218dcd0b7f1e055f21e9092fafd8656",
+        "current_sha256": "7dde3ca6d5a353a90a30a805e00ac7e34218dcd0b7f1e055f21e9092fafd8656",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/trades.py": {
+        "baseline_sha256": "a86c0725f0cee9e9ffdd811cd26b759dfe645604cb77a373561f852e69a4ab33",
+        "current_sha256": "66d8f025e4aa210984b142673bea100fdf0477a8b39813d3bdb07348008e0bfb",
+        "unchanged": false
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/market_state.py": {
+        "baseline_sha256": "84efaef72bec009931972e8fba38cac65f72cfe84f3c97eb16d281f875b60e97",
+        "current_sha256": "84efaef72bec009931972e8fba38cac65f72cfe84f3c97eb16d281f875b60e97",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/models.py": {
+        "baseline_sha256": "36e4c960f6afdff95b8447b90a216265173932bbdca68abedbe3f6111b66db96",
+        "current_sha256": "36e4c960f6afdff95b8447b90a216265173932bbdca68abedbe3f6111b66db96",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py": {
+        "baseline_sha256": "269c835bdecb61a06c83d793da327600de1151f3717caec89f9ec528fe78ec5b",
+        "current_sha256": "269c835bdecb61a06c83d793da327600de1151f3717caec89f9ec528fe78ec5b",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/liquidity.py": {
+        "baseline_sha256": "6fcac27670ae69a4917d6174952443e2379590c2a04dff9bc427e934a420ac29",
+        "current_sha256": "6fcac27670ae69a4917d6174952443e2379590c2a04dff9bc427e934a420ac29",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/trades_ws.py": {
+        "baseline_sha256": "7d0d65598131e71927eafd187d613d305aac69be7b0229301dc3c5a6381ad60c",
+        "current_sha256": "7d0d65598131e71927eafd187d613d305aac69be7b0229301dc3c5a6381ad60c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/liquidations_ws.py": {
+        "baseline_sha256": "9aa2307fde06b4fd0b58934194476bc004bf8b15f746f48bbc65a449e0cdbe77",
+        "current_sha256": "9aa2307fde06b4fd0b58934194476bc004bf8b15f746f48bbc65a449e0cdbe77",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/__init__.py": {
+        "baseline_sha256": "bb59de34d71e3c20abfe3fee1d332270a558452ab11ce1cb403c8a6f415bce7c",
+        "current_sha256": "bb59de34d71e3c20abfe3fee1d332270a558452ab11ce1cb403c8a6f415bce7c",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py": {
+        "baseline_sha256": "187e381226ca3e91d3c22934e407d4a58919753500688e0807e1742b5b1384ea",
+        "current_sha256": "187e381226ca3e91d3c22934e407d4a58919753500688e0807e1742b5b1384ea",
+        "unchanged": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/collector.py": {
+        "baseline_sha256": "bce2e7033aab7a9dd0ae7275b7d5067189a311d6a8bb5704b7a22af486e7e827",
+        "current_sha256": "bce2e7033aab7a9dd0ae7275b7d5067189a311d6a8bb5704b7a22af486e7e827",
+        "unchanged": true
+      }
+    }
+  },
+  "strategy_semantics_unchanged": [
+    "score weights/thresholds",
+    "entry thresholds and gates",
+    "warning/liquidity/trade-flow thresholds",
+    "risk penalties/model",
+    "setup states/direction logic",
+    "holding period/TIME_EXIT",
+    "TP/SL",
+    "protected runner",
+    "micro-profit experiment",
+    "lifecycle timing",
+    "Telegram/Control Plane",
+    "block/RPI/dedup/late-ingest and remove_symbol scope",
+    "feature fields/schema1"
+  ],
+  "remaining_limitations": [
+    "Only process/subscription-local admitted history, not full exchange-day historical CVD; original remove_symbol reset semantics preserved.",
+    "Historical CVD requests before per-symbol compacted-through watermark raise CvdPITUnavailable; an episode boundary at/before that watermark also fails. No arbitrary historical backfill.",
+    "Rolling-delta retention remains the original bounded-window contract; this is not complete historical market/book replay.",
+    "A future arrival-order head or unexpired initial episode batch may delay raw-event pruning, but max_events hard cap prevents unbounded history.",
+    "Capacity errors latch instance invalidity: subsequent metrics/ingest/start_episode fail; remove_symbol frees memory but cannot repair lost admission. A fresh accumulator is required; no automatic recovery implemented.",
+    "Finite float arithmetic preserves baseline process/day addition and episode initialization ordering; non-finite sums fail closed. No new normalization/precision strategy introduced.",
+    "Externally fabricated metrics or historical journal values are not reconstructed/authenticated by this fix. Live producers use corrected API and existing snapshot guards.",
+    "Offline simulate_trade_flow still sorts its caller-supplied iterable as before; do not use that helper to materialize large journals. No journal reader added.",
+    "Dedup timestamps use the original retention cutoff separately from held raw records; fresh reuse of an expired ID and late/duplicate delivery codes are regression-tested."
+  ],
+  "historical_impact": {
+    "status": "UNKNOWN",
+    "sample": 153,
+    "reason": "Stored entry features do not preserve full tick arrival chronology, queued as_of, subscription seeds/resets and latest-ingested state. No corrected historical PnL or affected-trade count can be reconstructed authoritatively. Existing evidence not rewritten."
+  },
+  "modified_files": [
+    "/opt/qtr/scalper-cvd-pit-fix/src/market_signal_assistant/qtr_micro_scalper/data/trades.py",
+    "/opt/qtr/scalper-cvd-pit-fix/src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit_regression.py",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit.py",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit_consumers.py",
+    "/opt/qtr/scalper-cvd-pit-fix/scripts/audit/cvd_pit_resource_proof.py",
+    "/opt/qtr/scalper-cvd-pit-fix/docs/scalper_cvd_pit_fix_20261120.md",
+    "/opt/qtr/scalper-cvd-pit-fix/reports/scalper_cvd_pit_fix_20261120.json"
+  ],
+  "no_push": true,
+  "no_merge": true,
+  "no_deploy": true,
+  "no_restart": true,
+  "no_live_enablement": true,
+  "production_files_written": 0,
+  "new_sample_started": false,
+  "validation_logs": {
+    "failing-before.txt": {
+      "sha256": "c09aad6479f62745a1961676244e77dd94d1d848a23cc2d6d4b158318802738c",
+      "tail": "/opt/qtr/scalper-cvd-pit-fix/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\nF                                                                        [100%]\n=================================== FAILURES ===================================\n________________ test_cvd_pit_regression_excludes_e3_after_asof ________________\n\n    def test_cvd_pit_regression_excludes_e3_after_asof() -> None:\n        flow = TradeFlowAccumulator(clock=lambda: T + timedelta(seconds=2))\n        flow.start_episode(\"BTCUSDT\", at=T-timedelta(seconds=3))\n        flow.ingest(trade(\"E1\", -2, 150.))\n        flow.ingest(trade(\"E2\", -1, -50.))\n        flow.ingest(trade(\"E3\", 1, -1000.))\n        snapshot = flow.metrics(\"BTCUSDT\", as_of=T)\n        assert snapshot.delta_5s == 100.\n>       assert snapshot.cvd_process == 100., \"E3 future state leaked into process CVD\"\nE       AssertionError: E3 future state leaked into process CVD\nE       assert -900.0 == 100.0\nE        +  where -900.0 = TradeFlowMetrics(symbol='BTCUSDT', as_of=datetime.datetime(2026, 11, 19, 15, 0, tzinfo=datetime.timezone.utc), buy_not..._delta_60s=0, rpi_delta_60s=0, last_trade_at=datetime.datetime(2026, 11, 19, 14, 59, 59, tzinfo=datetime.timezone.utc)).cvd_process\n\ntests/qtr_micro_scalper/test_cvd_pit.py:29: AssertionError\n=========================== short test summary info ============================\nFAILED tests/qtr_micro_scalper/test_cvd_pit.py::test_cvd_pit_regression_excludes_e3_after_asof\n1 failed in 0.31s\n"
+    },
+    "full-tests.txt": {
+      "sha256": "abda78db18418ce7508e002954d693cb484e0dcedc8f89e00116c188c37cd28e",
+      "tail": "/opt/qtr/scalper-cvd-pit-fix/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n........................................................................ [  6%]\n........................................................................ [ 12%]\n........................................................................ [ 18%]\n........................................................................ [ 25%]\n........................................................................ [ 31%]\n........................................................................ [ 37%]\n........................................................................ [ 43%]\n........................................................................ [ 50%]\n........................................................................ [ 56%]\n........................................................................ [ 62%]\n........................................................................ [ 69%]\n........................................................................ [ 75%]\n........................................................................ [ 81%]\n........................................................................ [ 87%]\n........................................................................ [ 94%]\n...................................................................      [100%]\n1147 passed in 20.94s\n"
+    },
+    "scalper-tests.txt": {
+      "sha256": "f998379be2ee5f34226f1533aeae637d8b2daae0fd15732b061fdf598007642c",
+      "tail": "/opt/qtr/scalper-cvd-pit-fix/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n........................................................................ [ 11%]\n........................................................................ [ 22%]\n........................................................................ [ 33%]\n........................................................................ [ 44%]\n........................................................................ [ 55%]\n........................................................................ [ 66%]\n........................................................................ [ 78%]\n........................................................................ [ 89%]\n.....................................................................    [100%]\n645 passed in 16.79s\n"
+    },
+    "targeted.txt": {
+      "sha256": "87e8281c4e3c9dfafcbcde3dfd354f7f143fbd2ad1d312fa26b96ee113d21a44",
+      "tail": "/opt/qtr/scalper-cvd-pit-fix/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n............................                                             [100%]\n28 passed in 0.67s\n"
+    },
+    "modified-modules.txt": {
+      "sha256": "b535851a38560df250729cadaf9812266cc8b751cd0c33d4f64b945e4b0afbe2",
+      "tail": "/opt/qtr/scalper-cvd-pit-fix/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n.............................                                            [100%]\n29 passed in 0.63s\n"
+    },
+    "mypy.txt": {
+      "sha256": "6831fc6cc3fadc3ffb75f82f00a6f72a83dc9b745693986c191a5c8f9ff31bd6",
+      "tail": "Success: no issues found in 96 source files\n"
+    },
+    "ruff.txt": {
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "tail": "All checks passed!\n"
+    },
+    "ruff-format-changed.txt": {
+      "sha256": "ef7d13d02214e98ca902b05257cdbe6a8e84f3b4714508efdc19766460b54209",
+      "tail": "6 files already formatted\n"
+    }
+  },
+  "tool_versions": {
+    "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+    "ruff": "ruff 0.17.6",
+    "mypy": "mypy 2.4.1 (compiled: yes)",
+    "pytest": "pytest 9.2.0"
+  },
+  "artifact_sha256": {
+    "/opt/qtr/scalper-cvd-pit-fix/src/market_signal_assistant/qtr_micro_scalper/data/trades.py": "66d8f025e4aa210984b142673bea100fdf0477a8b39813d3bdb07348008e0bfb",
+    "/opt/qtr/scalper-cvd-pit-fix/src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py": "e51816dbd9a9fe8019ec6a153fd9e8d5c82044c2a9997152beb157ff79c2845f",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit_regression.py": "986e137269697b1cd8041ea5aeecebe90853140df3d0ce9756c92637ef925ee5",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit.py": "9df38d4671b50371a1a0920339ca987eb58f3ab2e2c1b15735cd3e1913c19eab",
+    "/opt/qtr/scalper-cvd-pit-fix/tests/qtr_micro_scalper/test_cvd_pit_consumers.py": "578970dc0fee1f6921521c7efb3eb5be3f324f2a483dc9881a57902386834c94",
+    "/opt/qtr/scalper-cvd-pit-fix/scripts/audit/cvd_pit_resource_proof.py": "4e25283e48aae9d9f0f6b9f17a5c51ea94bba43f94d53d4d4d9f32f45b4234e6"
+  },
+  "production_read_only_verification": {
+    "head": "5fce4c9b35b1e288342a4b0fdf2998e02ee72272",
+    "runtime_files_still_equal_baseline": {
+      "src/market_signal_assistant/qtr_micro_scalper/data/trades.py": "a86c0725f0cee9e9ffdd811cd26b759dfe645604cb77a373561f852e69a4ab33",
+      "src/market_signal_assistant/qtr_micro_scalper/entry_telemetry.py": "ffadfb0ca2a3a4e79a1a72579fb26e2e462a45136b2189049c137daaaa6f6ac8"
+    },
+    "service_commands_issued": 0,
+    "configuration_writes": 0,
+    "journal_writes": 0
+  }
+}
