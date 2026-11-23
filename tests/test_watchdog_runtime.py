@@ -29,6 +29,7 @@ from market_signal_assistant.watchdog.detectors import (
 )
 from market_signal_assistant.watchdog.engine import WatchdogDetectionEngine
 from market_signal_assistant.watchdog.events.journal import WatchdogEventJournal
+from market_signal_assistant.watchdog.events.timing import EventWriteTimingJournal
 from market_signal_assistant.watchdog.features import WatchdogFeatureBuilder
 from market_signal_assistant.watchdog.journal import JournalConflictError
 from market_signal_assistant.watchdog.models import WatchdogState
@@ -206,9 +207,20 @@ def test_detection_only_preserves_event_evidence_without_outcome_graph(
     assert full_health.pending_outcomes == 5
     assert pilot_health.pending_outcomes == 0
     assert pilot_health.outcome_mode == "DETECTION_ONLY"
-    assert WatchdogEventJournal(full_root / "events/events.jsonl").records() == (
-        WatchdogEventJournal(pilot_root / "events/events.jsonl").records()
-    )
+    full_event = WatchdogEventJournal(full_root / "events/events.jsonl").records()[0]
+    pilot_event = WatchdogEventJournal(pilot_root / "events/events.jsonl").records()[0]
+    assert pilot_event.schema_version == 2
+    assert pilot_event.market_boundary == NOW
+    assert pilot_event.evaluation_as_of == full_event.detected_at
+    assert pilot_event.detected_at == NOW
+    assert pilot_event.anomaly_score == full_event.anomaly_score
+    assert pilot_event.anomaly_types == full_event.anomaly_types
+    assert pilot_event.features == full_event.features
+    assert pilot_event.state_before == full_event.state_before
+    assert pilot_event.state_after == full_event.state_after
+    EventWriteTimingJournal(
+        pilot_root / "events/event-write-timing.jsonl"
+    ).assert_complete(WatchdogEventJournal(pilot_root / "events/events.jsonl"))
     assert not (pilot_root / "state/pending.json").exists()
     assert not (pilot_root / "outcomes").exists()
 
@@ -220,6 +232,46 @@ def test_detection_only_preserves_event_evidence_without_outcome_graph(
     )
     assert resumed.run_once(now=NOW).events_today == 1
     assert len(WatchdogEventJournal(pilot_root / "events/events.jsonl").records()) == 1
+
+
+def test_detection_only_delayed_catchup_keeps_pit_buckets_but_measures_now(
+    tmp_path: Path,
+) -> None:
+    class TwoBucketProvider(FixtureProvider):
+        def load(
+            self, instrument: Instrument, interval: str, limit: int
+        ) -> MarketSeries:
+            del limit
+            candles = list(_series(instrument.symbol, interval, NOW).candles)
+            for index, volume in ((-2, 500.0), (-1, 5000.0)):
+                old = candles[index]
+                candles[index] = Candle(
+                    old.timestamp, old.open, old.high, old.low, old.close, volume
+                )
+            return MarketSeries(instrument, interval, tuple(candles))
+
+    actual = NOW + timedelta(minutes=5, seconds=14)
+    clock = MutableClock(actual)
+    provider = TwoBucketProvider(clock, ("ABCUSDT",))
+    runtime = _runtime(tmp_path, provider, clock, detection_only=True)
+    entry = DynamicUniverse().build(
+        provider.list_instruments(),
+        observed_at=NOW,
+        baseline_samples={"ABCUSDT": 20},
+    ).eligible[0]
+    result = runtime._process_symbol(
+        entry, "5m", (NOW - timedelta(minutes=5), NOW)
+    )
+    assert not result.failed
+    assert result.processed_buckets == 2
+    events = WatchdogEventJournal(tmp_path / "events/events.jsonl").records()
+    assert len(events) == 1
+    assert events[0].market_boundary == NOW - timedelta(minutes=5)
+    assert {event.detected_at for event in events} == {actual}
+    assert events[0].evaluation_as_of == NOW - timedelta(minutes=5)
+    EventWriteTimingJournal(
+        tmp_path / "events/event-write-timing.jsonl"
+    ).assert_complete(WatchdogEventJournal(tmp_path / "events/events.jsonl"))
 
 
 def test_detection_only_panel_snapshot_matches_event_and_does_not_change_runtime(
@@ -903,6 +955,11 @@ def _runtime(
         universe_transitions=transitions,
         inactive_retention=retention,
         control_snapshot=control_snapshot,
+        event_timing=(
+            EventWriteTimingJournal(root / "events/event-write-timing.jsonl")
+            if detection_only
+            else None
+        ),
     )
 
 

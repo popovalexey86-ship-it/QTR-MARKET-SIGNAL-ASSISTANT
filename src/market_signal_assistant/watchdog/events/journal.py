@@ -68,7 +68,7 @@ class WatchdogEventJournal:
 
 
 def _event_payload(event: WatchdogEventEvidence) -> dict[str, object]:
-    return {
+    payload: dict[str, object] = {
         "schema_version": event.schema_version,
         "event_id": event.event_id,
         "symbol": event.symbol,
@@ -118,6 +118,16 @@ def _event_payload(event: WatchdogEventEvidence) -> dict[str, object]:
         "price_at_detection": event.price_at_detection,
         "universe_tier": event.universe_tier,
     }
+    if event.schema_version == 2:
+        assert event.market_boundary is not None
+        assert event.evaluation_as_of is not None
+        assert event.evaluated_at is not None
+        payload.update(
+            market_boundary=event.market_boundary.isoformat(),
+            evaluation_as_of=event.evaluation_as_of.isoformat(),
+            evaluated_at=event.evaluated_at.isoformat(),
+        )
+    return payload
 
 
 def _event_from_payload(value: Mapping[str, object]) -> WatchdogEventEvidence:
@@ -166,6 +176,21 @@ def _event_from_payload(value: Mapping[str, object]) -> WatchdogEventEvidence:
         price_at_detection=_number(value, "price_at_detection"),
         universe_tier=_string(value, "universe_tier"),
         schema_version=_integer(value, "schema_version"),
+        market_boundary=(
+            _datetime(value, "market_boundary")
+            if value.get("schema_version") == 2
+            else None
+        ),
+        evaluation_as_of=(
+            _datetime(value, "evaluation_as_of")
+            if value.get("schema_version") == 2
+            else None
+        ),
+        evaluated_at=(
+            _datetime(value, "evaluated_at")
+            if value.get("schema_version") == 2
+            else None
+        ),
     )
 
 

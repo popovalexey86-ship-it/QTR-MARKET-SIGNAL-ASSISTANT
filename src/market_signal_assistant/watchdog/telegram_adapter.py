@@ -226,6 +226,12 @@ class WatchdogTelegramAdapter:
                 self.db.execute("ALTER TABLE outbox ADD COLUMN expires_at REAL")
             if "keyboard" not in outbox_columns:
                 self.db.execute("ALTER TABLE outbox ADD COLUMN keyboard TEXT")
+            if "policy_reason" not in outbox_columns:
+                self.db.execute("ALTER TABLE outbox ADD COLUMN policy_reason TEXT")
+            if "policy_decided_at" not in outbox_columns:
+                self.db.execute(
+                    "ALTER TABLE outbox ADD COLUMN policy_decided_at REAL"
+                )
             self.db.execute(
                 "CREATE TABLE IF NOT EXISTS alert_policy_last ("
                 "symbol TEXT PRIMARY KEY, detected_ts REAL NOT NULL, "
@@ -437,8 +443,9 @@ class WatchdogTelegramAdapter:
                                 self.db.execute(
                                     "INSERT INTO outbox("
                                     "event_id,payload_hash,text,status,"
-                                    "enqueued_at,priority,expires_at,keyboard) "
-                                    "VALUES(?,?,?,'PENDING',?,?,?,?)",
+                                    "enqueued_at,priority,expires_at,keyboard,"
+                                    "policy_reason,policy_decided_at) "
+                                    "VALUES(?,?,?,'PENDING',?,?,?,?,?,?)",
                                     (
                                         event.event_id,
                                         digest,
@@ -450,8 +457,13 @@ class WatchdogTelegramAdapter:
                                         ),
                                         self.clock(),
                                         2 if event.anomaly_score >= 60 else 1,
-                                        event.detected_at.timestamp() + 600,
+                                        (
+                                            event.market_boundary or event.detected_at
+                                        ).timestamp()
+                                        + 600,
                                         json.dumps(alert_keyboard(event)),
+                                        decision.reason,
+                                        now,
                                     ),
                                 )
                             else:
@@ -471,9 +483,16 @@ class WatchdogTelegramAdapter:
                             # or conflicting journal record cannot evade dedup.
                             self.db.execute(
                                 "INSERT INTO outbox("
-                                "event_id,payload_hash,text,status,enqueued_at) "
-                                "VALUES(?, ?, NULL, 'SUPPRESSED', ?)",
-                                (event.event_id, digest, self.clock()),
+                                "event_id,payload_hash,text,status,enqueued_at,"
+                                "policy_reason,policy_decided_at) "
+                                "VALUES(?, ?, NULL, 'SUPPRESSED', ?, ?, ?)",
+                                (
+                                    event.event_id,
+                                    digest,
+                                    self.clock(),
+                                    decision.reason,
+                                    now,
+                                ),
                             )
                     if self.panel_enabled:
                         self.db.execute(

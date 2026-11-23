@@ -132,6 +132,15 @@ def test_policy_cursor_suppression_digest_and_restart_are_durable(
     assert adapter.db.execute(
         "SELECT count(*) FROM outbox WHERE status='SUPPRESSED'"
     ).fetchone() == (1,)
+    assert adapter.db.execute(
+        "SELECT status,policy_reason,policy_decided_at FROM outbox "
+        "WHERE event_id=?",
+        (_event(1, 45).event_id,),
+    ).fetchone() == ("SUPPRESSED", "SECONDARY", NOW.timestamp() + 90)
+    assert adapter.db.execute(
+        "SELECT status,policy_reason FROM outbox WHERE event_id=?",
+        (_event(0, 65).event_id,),
+    ).fetchone() == ("SENT", "NEW_STRONG")
     adapter.close()
     adapter = open_adapter()
     assert adapter.run_once() == (0, False)

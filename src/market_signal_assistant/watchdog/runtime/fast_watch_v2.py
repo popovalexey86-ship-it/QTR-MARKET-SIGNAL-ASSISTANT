@@ -182,13 +182,29 @@ def _resource_gate(root: Path) -> None:
             raise FastWatchIntegrityError("Less than 1 GiB MemAvailable.")
 
 
+def _schedule_clean_stop(
+    loop: asyncio.AbstractEventLoop, stop: asyncio.Event, duration: float
+) -> asyncio.TimerHandle:
+    """Request the normal shutdown path before systemd's hard wall-clock cap."""
+    if duration <= 0:
+        raise ValueError("Clean-stop duration must be positive.")
+    return loop.call_later(duration, stop.set)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Isolated 1m FAST WATCH shadow pilot")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--expected-commit", required=True)
     parser.add_argument("--symbols", nargs="+", required=True)
+    parser.add_argument(
+        "--duration-seconds",
+        type=float,
+        help="Cleanly stop after this monotonic duration; systemd remains a hard cap.",
+    )
     args = parser.parse_args(argv)
+    if args.duration_seconds is not None and args.duration_seconds <= 0:
+        parser.error("--duration-seconds must be positive")
     config = FastWatchConfig(tuple(args.symbols), args.expected_commit)
     _verify_checkout(args.checkout.resolve(), config.commit)
     _resource_gate(args.data_root.resolve())
@@ -208,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
+            if args.duration_seconds is not None:
+                _schedule_clean_stop(loop, stop, args.duration_seconds)
             for signum in (signal.SIGINT, signal.SIGTERM):
                 with contextlib.suppress(NotImplementedError):
                     loop.add_signal_handler(signum, stop.set)

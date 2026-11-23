@@ -1,0 +1,24 @@
+[Unit]
+Description=QTR Watchdog FAST WATCH V2 isolated shadow validation
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qtr
+Group=qtr
+WorkingDirectory=__CHECKOUT__
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH=__CHECKOUT__/src
+ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.fast_watch_v2 --checkout __CHECKOUT__ --data-root __DATA_ROOT__ --expected-commit __COMMIT__ --symbols __SYMBOLS__ --duration-seconds 86400
+Restart=no
+MemoryAccounting=yes
+MemoryHigh=256M
+MemoryMax=512M
+OOMPolicy=kill
+RuntimeMaxSec=25h
+TimeoutStopSec=60s
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

@@ -20,6 +20,7 @@ from market_signal_assistant.providers import CatalogDiagnostics
 from market_signal_assistant.watchdog.engine import WatchdogDetectionEngine
 from market_signal_assistant.watchdog.events.journal import WatchdogEventJournal
 from market_signal_assistant.watchdog.events.models import WatchdogEventEvidence
+from market_signal_assistant.watchdog.events.timing import EventWriteTimingJournal
 from market_signal_assistant.watchdog.journal import JournalConflictError
 from market_signal_assistant.watchdog.outcomes.models import PriceObservation
 from market_signal_assistant.watchdog.outcomes.scheduler import ForwardOutcomeScheduler
@@ -153,6 +154,7 @@ class WatchdogShadowRuntime:
         universe_transitions: UniverseTransitionJournal | None = None,
         inactive_retention: InactiveRetention | None = None,
         control_snapshot: ControlSnapshotPublisher | None = None,
+        event_timing: EventWriteTimingJournal | None = None,
     ) -> None:
         self._universe_provider = universe_provider
         self._market_provider = market_provider
@@ -185,6 +187,7 @@ class WatchdogShadowRuntime:
         )
         self._inactive_retention = inactive_retention
         self._control_snapshot = control_snapshot
+        self._event_timing = event_timing
         self._control_snapshot_failures = 0
         self._scheduler = CompletedBucketScheduler(self._config.maximum_catchup_buckets)
         self._retry = RetryPolicy(
@@ -969,11 +972,13 @@ class WatchdogShadowRuntime:
                         if derivatives is not None and derivatives.as_of <= detected_at
                         else None
                     )
+                    evaluated_at = _utc(self._clock())
                     result = self._engine.evaluate(
                         series,
                         detected_at=detected_at,
                         derivatives=usable_derivatives,
                     )
+                    actual_detected_at = _utc(self._clock())
                     missing += len(result.snapshot.missing_data)
                     stale += len(result.snapshot.stale_data)
                     if result.event is not None:
@@ -982,8 +987,25 @@ class WatchdogShadowRuntime:
                             result,
                             price_at_detection=candle.close,
                             universe_tier=entry.tier.value,
+                            market_boundary=(
+                                boundary if self._event_timing is not None else None
+                            ),
+                            evaluated_at=(
+                                evaluated_at
+                                if self._event_timing is not None
+                                else None
+                            ),
+                            actual_detected_at=(
+                                actual_detected_at
+                                if self._event_timing is not None
+                                else None
+                            ),
                         )
                         if self._events.append(evidence):
+                            if self._event_timing is not None:
+                                self._event_timing.append(
+                                    evidence, written_at=_utc(self._clock())
+                                )
                             event_count += 1
                         self._outcomes.register(evidence)
                     self._cursors.save(symbol, interval, boundary)

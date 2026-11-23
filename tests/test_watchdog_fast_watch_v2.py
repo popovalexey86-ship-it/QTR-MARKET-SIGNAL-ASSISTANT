@@ -19,10 +19,26 @@ from market_signal_assistant.watchdog.fast_watch_v2 import (
     parse_confirmed_minute,
     parse_confirmed_minutes,
 )
-from market_signal_assistant.watchdog.runtime.fast_watch_v2 import consume_socket
+from market_signal_assistant.watchdog.runtime.fast_watch_v2 import (
+    _schedule_clean_stop,
+    consume_socket,
+)
 
 BASE = datetime(2026, 11, 21, 10, 0, tzinfo=UTC)
 SHA = "a" * 40
+
+
+def test_clean_duration_requests_normal_shutdown() -> None:
+    async def run() -> None:
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        handle = _schedule_clean_stop(loop, stop, 0.001)
+        await asyncio.wait_for(stop.wait(), timeout=1)
+        assert not handle.cancelled()
+        with pytest.raises(ValueError, match="positive"):
+            _schedule_clean_stop(loop, stop, 0)
+
+    asyncio.run(run())
 
 
 def _frame(

@@ -28,7 +28,10 @@ def decide_alert(
     sent_last_day: int,
 ) -> AlertDecision:
     """Choose an immediate alert without changing detection or event persistence."""
-    age = now - event.detected_at.timestamp()
+    # V2 detection time is measured at evaluation. Freshness remains tied to
+    # the closed market boundary, so catch-up cannot make an old candle fresh.
+    freshness_at = event.market_boundary or event.detected_at
+    age = now - freshness_at.timestamp()
     if age > FRESH_SECONDS or age < -60:
         return AlertDecision(False, "EXPIRED_OR_FUTURE")
     score = event.anomaly_score

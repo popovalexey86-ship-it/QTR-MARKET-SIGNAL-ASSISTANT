@@ -23,6 +23,7 @@ from market_signal_assistant.watchdog.detectors import (
 )
 from market_signal_assistant.watchdog.engine import WatchdogDetectionEngine
 from market_signal_assistant.watchdog.events.journal import WatchdogEventJournal
+from market_signal_assistant.watchdog.events.timing import EventWriteTimingJournal
 from market_signal_assistant.watchdog.features import WatchdogFeatureBuilder
 from market_signal_assistant.watchdog.outcomes.journal import WatchdogOutcomeJournal
 from market_signal_assistant.watchdog.outcomes.price_journal import (
@@ -119,6 +120,13 @@ def build_bybit_shadow_runtime(
     ensure_dataset_mode(data_root, detection_only=detection_only)
     events = WatchdogEventJournal(data_root / "events" / "events.jsonl")
     events.assert_complete()
+    event_timing = (
+        EventWriteTimingJournal(data_root / "events" / "event-write-timing.jsonl")
+        if detection_only
+        else None
+    )
+    if event_timing is not None:
+        event_timing.assert_complete(events)
     outcome_scheduler: ForwardOutcomeScheduler | DetectionOnlyOutcomes
     sources: tuple[JournalIndexSource, ...]
     if detection_only:
@@ -238,6 +246,7 @@ def build_bybit_shadow_runtime(
             if detection_only
             else None
         ),
+        event_timing=event_timing,
     )
     holder["runtime"] = runtime
     return ShadowRuntimeBundle(runtime, budget)
