@@ -1,0 +1,2168 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-23T10:17:14.274168+00:00",
+  "verdict": "MICRO WATCHDOG SHADOW INTEGRATION: READY",
+  "scope": "Local candidate only; mandatory 2026-11-21 P0 SOURCE / PIT AMENDMENT implemented",
+  "baseline": "37a6baef92227c63f9084db55ac649381cf36552",
+  "branch": "feature/scalper-watchdog-context-shadow-v1",
+  "commit_message": "feat(scalper): add watchdog context shadow consumer",
+  "files_changed": [
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py",
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py",
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py",
+    "tests/qtr_micro_scalper/test_watchdog_context.py",
+    "tests/qtr_micro_scalper/test_watchdog_context_shadow.py",
+    "scripts/audit/watchdog_context_validation.py",
+    "docs/watchdog_context_shadow_v1.md",
+    "reports/watchdog_context_shadow_v1.json"
+  ],
+  "sha256_before_commit": {
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py": "c7f075480028f8e03838369ec4da4c9a8b4525add8c1feb75da465e8abb93165",
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py": "61d92b6a0db34a8554a5f5cfae0c227da177f376eb74686184a829389aa7f41f",
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py": "6c2f7695935e2ca7986c40eac55302ca9de6cfd122dcc1f5c254c2d218f1d916",
+    "tests/qtr_micro_scalper/test_watchdog_context.py": "2598917e6d2070f0d43366e7a04c038f3aeea1d09b78a152e853b9407ecd6f22",
+    "tests/qtr_micro_scalper/test_watchdog_context_shadow.py": "ae0431678bd8d5066a06155a3cdb428d5632e9543c03b39c9de0729b498926b5",
+    "scripts/audit/watchdog_context_validation.py": "afb712bd194dc9e8469eda9b61b03cee3ff33931b384b8575d2d4c9ba275ba08",
+    "docs/watchdog_context_shadow_v1.md": "47aeb0444f8a4f067f6a20d49dd6c7df7a6d415e79dca4339f5378f0d73c9e08"
+  },
+  "versions": {
+    "sqlite_user_version": 2,
+    "attribution_schema": 2,
+    "source_event_schema": 1,
+    "micro_entry_feature_schema": 1
+  },
+  "tests": {
+    "targeted_passed": 63,
+    "scalper_passed": 708,
+    "full_suite_passed": 1210,
+    "equivalence_cases": 8,
+    "lifecycle_bars_per_equivalence_case": 34,
+    "counts_overlap": true
+  },
+  "checks": {
+    "targeted": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/qtr_micro_scalper/test_watchdog_context.py",
+        "tests/qtr_micro_scalper/test_watchdog_context_shadow.py",
+        "-q",
+        "--basetemp=reports/pytest-acceptance-targeted"
+      ],
+      "elapsed_seconds": 3.248995441943407,
+      "tail": [
+        "  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))",
+        "...............................................................          [100%]",
+        "63 passed in 2.83s"
+      ]
+    },
+    "scalper": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/qtr_micro_scalper",
+        "-q",
+        "--basetemp=reports/pytest-acceptance-scalper"
+      ],
+      "elapsed_seconds": 24.164944157004356,
+      "tail": [
+        "........................................................................ [ 91%]",
+        "............................................................             [100%]",
+        "708 passed in 23.58s"
+      ]
+    },
+    "full": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--basetemp=reports/pytest-acceptance-full"
+      ],
+      "elapsed_seconds": 29.33757741935551,
+      "tail": [
+        "........................................................................ [ 95%]",
+        "..........................................................               [100%]",
+        "1210 passed in 28.46s"
+      ]
+    },
+    "ruff": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/ruff",
+        "check",
+        "src",
+        "tests",
+        "scripts/audit/watchdog_context_validation.py"
+      ],
+      "elapsed_seconds": 0.012336935847997665,
+      "tail": [
+        "All checks passed!"
+      ]
+    },
+    "mypy": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/mypy",
+        "src",
+        "scripts/audit/watchdog_context_validation.py"
+      ],
+      "elapsed_seconds": 0.26854339614510536,
+      "tail": [
+        "Success: no issues found in 100 source files"
+      ]
+    },
+    "format": {
+      "command": [
+        ".venv/bin/ruff",
+        "format",
+        "--check",
+        "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py",
+        "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py",
+        "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py",
+        "tests/qtr_micro_scalper/test_watchdog_context.py",
+        "tests/qtr_micro_scalper/test_watchdog_context_shadow.py",
+        "scripts/audit/watchdog_context_validation.py"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.008364839479327202,
+      "tail": [
+        "6 files already formatted"
+      ],
+      "initial_attempt": {
+        "exit_code": 1,
+        "command": [
+          ".venv/bin/ruff",
+          "format",
+          "--check",
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py",
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py",
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py",
+          "tests/qtr_micro_scalper/test_watchdog_context.py",
+          "tests/qtr_micro_scalper/test_watchdog_context_shadow.py",
+          "scripts/audit/watchdog_context_validation.py"
+        ],
+        "elapsed_seconds": 0.010728135704994202,
+        "tail": [
+          "   |",
+          "",
+          "1 file would be reformatted, 5 files already formatted"
+        ]
+      },
+      "ast_equivalence_proof": {
+        "ast_unchanged": true,
+        "files": [
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py",
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py",
+          "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py",
+          "tests/qtr_micro_scalper/test_watchdog_context.py",
+          "tests/qtr_micro_scalper/test_watchdog_context_shadow.py",
+          "scripts/audit/watchdog_context_validation.py"
+        ]
+      }
+    },
+    "compile": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "compileall",
+        "-q",
+        "src",
+        "tests",
+        "scripts/audit/watchdog_context_validation.py"
+      ],
+      "elapsed_seconds": 0.13181683979928493,
+      "tail": []
+    },
+    "memory": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "scripts/audit/watchdog_context_validation.py",
+        "synthetic",
+        "--output",
+        "reports/watchdog-memory-proof-v2.json"
+      ],
+      "elapsed_seconds": 5.734018759801984,
+      "tail": [
+        "{\"pass\": true, \"max_rss_mib\": 35.68359375}"
+      ]
+    },
+    "real": {
+      "exit_code": 0,
+      "command": [
+        ".venv/bin/python",
+        "scripts/audit/watchdog_context_validation.py",
+        "real",
+        "--output",
+        "reports/watchdog-real-proof-v2.json"
+      ],
+      "elapsed_seconds": 21.599182680249214,
+      "tail": [
+        "{\"pass\": true, \"max_rss_mib\": 35.875}"
+      ]
+    }
+  },
+  "production_and_source_discovery": {
+    "generated_at": "2026-11-23T10:13:02.707594+00:00",
+    "baseline": "37a6baef92227c63f9084db55ac649381cf36552",
+    "head": "37a6baef92227c63f9084db55ac649381cf36552",
+    "branch": "feature/scalper-watchdog-context-shadow-v1",
+    "tracked_diff": "",
+    "original_source_files_checked": 96,
+    "original_source_files_changed": [],
+    "units": {
+      "qtr-watchdog-unified-observer-v1.service": {
+        "MainPID": "1080823",
+        "NRestarts": "0",
+        "ExecStart": "{ path=/opt/qtr/watchdog-shadow/.venv/bin/python ; argv[]=/opt/qtr/watchdog-shadow/.venv/bin/python -m market_signal_assistant.watchdog.runtime.observer --data-root /opt/qtr/watchdog-shadow-data/watchdog-unified-live-v1-20261120T0921Z --adapter-state-db /opt/qtr/watchdog-shadow-data/ops/watchdog-unified-telegram-v1-20261120T0921Z/delivery.sqlite3 --adapter-unit qtr-watchdog-telegram-unified-v1.service --symbols-per-loop 8 --api-calls-per-minute 60 --detection-only ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
+        "Environment": "PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/opt/qtr/watchdog-unified-release-v1-66cb0ff/src",
+        "WorkingDirectory": "/opt/qtr/watchdog-unified-release-v1-66cb0ff",
+        "ActiveState": "active",
+        "SubState": "running",
+        "InvocationID": "0f7b54747d9a48b5940bc132f50126d1"
+      },
+      "qtr-watchdog-fast-watch-v2-retry-20261121.service": {
+        "MainPID": "0",
+        "NRestarts": "0",
+        "ExecStart": "{ path=/opt/qtr/watchdog-shadow/.venv/bin/python ; argv[]=/opt/qtr/watchdog-shadow/.venv/bin/python -m market_signal_assistant.watchdog.runtime.fast_watch_v2 --checkout /opt/qtr/watchdog-fast-watch-v2-shadow-retry-20261121T104333Z --data-root /opt/qtr/watchdog-shadow-data/watchdog-fast-watch-v2-retry-20261121T104333Z --expected-commit 155411e0bee81e227a014532951b3aa548c10fa8 --symbols DOTUSDT FARTCOINUSDT GRAMUSDT ; ignore_errors=no ; start_time=[Sat 2026-11-21 10:47:10 UTC] ; stop_time=[Sun 2026-11-22 10:47:12 UTC] ; pid=1129302 ; code=exited ; status=0 }",
+        "Environment": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/qtr/watchdog-fast-watch-v2-shadow-retry-20261121T104333Z/src",
+        "WorkingDirectory": "/opt/qtr/watchdog-fast-watch-v2-shadow-retry-20261121T104333Z",
+        "ActiveState": "failed",
+        "SubState": "failed",
+        "InvocationID": "408b6a19f2814e1ab6c7ef0096dce4ab"
+      }
+    },
+    "source_contracts": {
+      "STANDARD": {
+        "checkout": "/opt/qtr/watchdog-unified-release-v1-66cb0ff",
+        "head": "66cb0ff72ba0de73d32ca38806d8272c9e858bde",
+        "branch": "watchdog-unified-release-v1",
+        "tracked_status": "",
+        "wire_and_pit_source_sha256": {
+          "events/models.py": "bca1dd6c3bc65e3f93dbf57c3c074a23a731d73a3860ee6be4e12e24f517ba22",
+          "events/journal.py": "f789dc56eb16fccb898d29bc6146dd187f39cac798117e85a75c42c2a1a2becf",
+          "models.py": "16eff6c23e22c994b46fe039cd884cc62b3b868bbd501569f5b7de942d92f2ee",
+          "features.py": "ab03c666375328e0905455fd6efed42286a29db65706eb807d5a4f6403e02eea",
+          "baselines.py": "ca0e0190b4c86479d76d9073dbd937fbfe0b6af26db8f986e5731738c4a94579",
+          "aggregation.py": "74c9685206edb6b0dacdf14f1243b154d20cc735258b74a262c4f95f2b440dea",
+          "state_machine.py": "7f4294ec2ec10c0535b54953918b90b4a5c855fbccf1cf8feb546d4d07ccd80d",
+          "journal.py": "cf4aa319de085050e9502a6d74f68a4e2684020e6e1469024ca8cf62096e4c47",
+          "jsonl_io.py": "8c66a62eddfed3f5ccbb810a510fdf923ee7355d76be8172f7ea2d42259659f3"
+        }
+      },
+      "FAST": {
+        "checkout": "/opt/qtr/watchdog-fast-watch-v2-shadow-retry-20261121T104333Z",
+        "head": "155411e0bee81e227a014532951b3aa548c10fa8",
+        "branch": "watchdog-fast-watch-v2-parser-recovery",
+        "tracked_status": "",
+        "wire_and_pit_source_sha256": {
+          "events/models.py": "bca1dd6c3bc65e3f93dbf57c3c074a23a731d73a3860ee6be4e12e24f517ba22",
+          "events/journal.py": "f789dc56eb16fccb898d29bc6146dd187f39cac798117e85a75c42c2a1a2becf",
+          "models.py": "16eff6c23e22c994b46fe039cd884cc62b3b868bbd501569f5b7de942d92f2ee",
+          "features.py": "ab03c666375328e0905455fd6efed42286a29db65706eb807d5a4f6403e02eea",
+          "baselines.py": "ca0e0190b4c86479d76d9073dbd937fbfe0b6af26db8f986e5731738c4a94579",
+          "aggregation.py": "74c9685206edb6b0dacdf14f1243b154d20cc735258b74a262c4f95f2b440dea",
+          "state_machine.py": "7f4294ec2ec10c0535b54953918b90b4a5c855fbccf1cf8feb546d4d07ccd80d",
+          "journal.py": "cf4aa319de085050e9502a6d74f68a4e2684020e6e1469024ca8cf62096e4c47",
+          "jsonl_io.py": "8c66a62eddfed3f5ccbb810a510fdf923ee7355d76be8172f7ea2d42259659f3"
+        }
+      }
+    },
+    "shared_schema_compatibility_proven": true,
+    "task_sha256": "146f725175951525a1cab96a3f2202767ca3612a38ae6a247b87e6f9db5ad24f"
+  },
+  "new_module_imports": {
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_models.py": [
+      "__future__",
+      "hashlib",
+      "json",
+      "math",
+      "re",
+      "dataclasses",
+      "datetime",
+      "pathlib",
+      "typing"
+    ],
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context.py": [
+      "__future__",
+      "hashlib",
+      "json",
+      "os",
+      "sqlite3",
+      "stat",
+      "threading",
+      "collections.abc",
+      "contextlib",
+      "dataclasses",
+      "datetime",
+      "pathlib",
+      "typing",
+      "market_signal_assistant.qtr_micro_scalper.watchdog_context_models"
+    ],
+    "src/market_signal_assistant/qtr_micro_scalper/watchdog_context_shadow.py": [
+      "__future__",
+      "argparse",
+      "os",
+      "dataclasses",
+      "datetime",
+      "pathlib",
+      "typing",
+      "market_signal_assistant.qtr_micro_scalper.watchdog_context",
+      "market_signal_assistant.qtr_micro_scalper.watchdog_context_models"
+    ]
+  },
+  "real_validation": {
+    "sources": {
+      "STANDARD": {
+        "source_path": "/opt/qtr/watchdog-shadow-data/watchdog-unified-live-v1-20261120T0921Z/events/events.jsonl",
+        "provenance_path": "/opt/qtr/watchdog-shadow-data/watchdog-unified-live-v1-20261120T0921Z/provenance.json",
+        "source_bytes_before": 126980485,
+        "source_bytes_after": 126985315,
+        "frozen_prefix_bytes": 38195496,
+        "prefix_sha256": "73f2b1a9a6a0678058892394faba42af670968c79c093e409a0d7b6a08c002fd",
+        "source_device": 64770,
+        "source_inode": 954340,
+        "prefix_unchanged": true,
+        "scanned": 8000,
+        "valid": 8000,
+        "malformed": 0,
+        "maximum_line_bytes": 7363,
+        "schema_versions": {
+          "1": 8000
+        },
+        "consumer_totals": {
+          "processed": 26309,
+          "valid": 26309,
+          "duplicates": 0,
+          "conflicts": 0
+        },
+        "unsealed_dedup_rows": 0,
+        "provenance": {
+          "source_identity": "24e6f3d9e16fc724765ce8cc2078113701c7c6eb7401f833be477c8b34a501a4",
+          "source_family": "STANDARD",
+          "source_release": "watchdog-unified-release-v1",
+          "source_commit": "66cb0ff72ba0de73d32ca38806d8272c9e858bde",
+          "dataset_identity": "watchdog-unified-live-v1-20261120T0921Z",
+          "provenance_sha256": "be0d8339252dfd20dbe442941733a844896e79b98d621be7433115a7e0845152",
+          "source_mode": "DETECTION_ONLY",
+          "source_interval": "UNKNOWN",
+          "context_use": "CONTEXT_ONLY"
+        },
+        "replay_lookup_example": {
+          "watchdog_context_status": "VALID",
+          "pit_status": "REPLAY_ONLY",
+          "freshness_status": "UNKNOWN",
+          "provenance_status": "VALID",
+          "source_family": "STANDARD",
+          "source_schema_version": 1,
+          "source_interval": "UNKNOWN",
+          "matched_event_count": 8,
+          "events": [
+            {
+              "available_at": "2026-11-23T10:13:23.277288+00:00",
+              "detected_at": "2026-11-23T10:13:23.277348+00:00",
+              "detector_membership": [
+                "COMPRESSION"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T101323.277348Z",
+              "event_time": "2026-11-23T10:05:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.002816952019881324
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.012717536813922441
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5904140788114753
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5701853453765073
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010050251256281673
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": -1.0110916754957344e-06
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 1.0110916754957344e-06
+                },
+                {
+                  "available_at": "2026-11-23T10:10:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001565767260247574
+                },
+                {
+                  "available_at": "2026-11-23T10:13:23.277288+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T10:10:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0004655671564516295
+                },
+                {
+                  "available_at": "2026-11-23T10:13:23.277288+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "8d4500c7cae940b95ef817e64ea462019a26baf5bdd6073670ed468bfc74cde9",
+              "price_at_detection": 2.988,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 6.527947424339065,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+              "context_age_ms": 503277.348,
+              "detection_latency_ms": 0.06,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T10:08:16.464184+00:00",
+              "detected_at": "2026-11-23T10:08:16.464233+00:00",
+              "detector_membership": [
+                "COMPRESSION"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T100816.464233Z",
+              "event_time": "2026-11-23T10:00:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0026836215577288867
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.013400335008375222
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6402718160307249
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6270036972243711
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001006036217303663
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0013469049591670057
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0013469049591670057
+                },
+                {
+                  "available_at": "2026-11-23T10:05:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001583099924046479
+                },
+                {
+                  "available_at": "2026-11-23T10:08:16.464184+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T10:05:00+00:00",
+                  "unit": "ratio",
+                  "value": 9.983151967341009e-05
+                },
+                {
+                  "available_at": "2026-11-23T10:08:16.464184+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "ee87fd01554b3103803c31043ca77115f8005813e29d0f04d70cb6c53df58e85",
+              "price_at_detection": 2.985,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 7.414504878131513,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+              "context_age_ms": 803277.348,
+              "detection_latency_ms": 0.049,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T10:03:16.638197+00:00",
+              "detected_at": "2026-11-23T10:03:16.638278+00:00",
+              "detector_membership": [
+                "COMPRESSION"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T100316.638278Z",
+              "event_time": "2026-11-23T09:55:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.002750309197467579
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.01341381623071765
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5572915620895096
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.8488282431250335
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0023529411764706687
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004365688576671856
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004365688576671856
+                },
+                {
+                  "available_at": "2026-11-23T10:00:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:55:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0015223143279283447
+                },
+                {
+                  "available_at": "2026-11-23T10:03:16.638197+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T10:00:00+00:00",
+                  "unit": "ratio",
+                  "value": -1.2357330139045608e-05
+                },
+                {
+                  "available_at": "2026-11-23T10:03:16.638197+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "a4bf064c39956852636493dac77e62436740272f5766e766b51b03a54d4c57de",
+              "price_at_detection": 2.982,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 7.022283407237885,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+              "context_age_ms": 1103277.348,
+              "detection_latency_ms": 0.081,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T09:53:10.009086+00:00",
+              "detected_at": "2026-11-23T09:53:10.009153+00:00",
+              "detector_membership": [
+                "COMPRESSION"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T095310.009153Z",
+              "event_time": "2026-11-23T09:45:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00294517091794482
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.011741026501174001
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 1.187509450217067
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6474088851924847
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.00100536193029499
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": -1.009737459312099e-06
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 1.009737459312099e-06
+                },
+                {
+                  "available_at": "2026-11-23T09:50:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010630591623198436
+                },
+                {
+                  "available_at": "2026-11-23T09:53:10.009086+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T09:50:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0002933485775324929
+                },
+                {
+                  "available_at": "2026-11-23T09:53:10.009086+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "82559829b5397e067e96bfd814fc56d5344caf7f702f6f45c82d24cb28f37972",
+              "price_at_detection": 2.981,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 5.840178824034118,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+              "context_age_ms": 1703277.348,
+              "detection_latency_ms": 0.067,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T09:48:08.678412+00:00",
+              "detected_at": "2026-11-23T09:48:08.678474+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T094808.678474Z",
+              "event_time": "2026-11-23T09:40:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0031410729588653187
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.009718498659517398
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.23415339695178697
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5782395589888694
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.001004352192835678
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00033299317660595573
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00033299317660595573
+                },
+                {
+                  "available_at": "2026-11-23T09:45:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001778077825785451
+                },
+                {
+                  "available_at": "2026-11-23T09:48:08.678412+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T09:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00010040338934036441
+                },
+                {
+                  "available_at": "2026-11-23T09:48:08.678412+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "40cad9c6622b91065efe58e31ccaf9044b461162c90a97bc621d9288875c6e94",
+              "price_at_detection": 2.984,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 5.1095928457069855,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+              "context_age_ms": 2003277.348,
+              "detection_latency_ms": 0.062,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T09:43:00.563932+00:00",
+              "detected_at": "2026-11-23T09:43:00.564028+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T094300.564028Z",
+              "event_time": "2026-11-23T09:35:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0036024286849206987
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.009708737864077641
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.7196954383278323
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.663884586200981
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0013373453694416337
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001330210482509031
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001330210482509031
+                },
+                {
+                  "available_at": "2026-11-23T09:40:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0020340393879519922
+                },
+                {
+                  "available_at": "2026-11-23T09:43:00.563932+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T09:40:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0004121108111710958
+                },
+                {
+                  "available_at": "2026-11-23T09:43:00.563932+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "ff101fba6e76e942ea2a1ada000e97a963b46abcaa54e96bfb8fdb4e271cee54",
+              "price_at_detection": 2.987,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 5.161271770022299,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.934789+00:00",
+              "context_age_ms": 2303277.348,
+              "detection_latency_ms": 0.096,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T09:37:59.838394+00:00",
+              "detected_at": "2026-11-23T09:37:59.838440+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T093759.838440Z",
+              "event_time": "2026-11-23T09:30:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0037984036436512257
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.008692744901370713
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.851170449450913
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6391715571454702
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.002667555851950665
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0033348898526179838
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0033348898526179838
+                },
+                {
+                  "available_at": "2026-11-23T09:35:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.002264666829712011
+                },
+                {
+                  "available_at": "2026-11-23T09:37:59.838394+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T09:35:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.00011062015722707041
+                },
+                {
+                  "available_at": "2026-11-23T09:37:59.838394+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "1478168c5da4de48c95a5bc3ac3b91889360b0b913b77631e220703c38bf05bc",
+              "price_at_detection": 2.991,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 6.1016213561989,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.934789+00:00",
+              "context_age_ms": 2603277.348,
+              "detection_latency_ms": 0.046,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-23T09:33:04.916797+00:00",
+              "detected_at": "2026-11-23T09:33:04.916870+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:NEARUSDT:20261123T093304.916870Z",
+              "event_time": "2026-11-23T09:25:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.003461731618260356
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.007002334111370426
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5946463486380694
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 1.2335615874229802
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.000667334000667319
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.005316952067754732
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.005316952067754732
+                },
+                {
+                  "available_at": "2026-11-23T09:30:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-23T09:25:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.002107409942153809
+                },
+                {
+                  "available_at": "2026-11-23T09:33:04.916797+00:00",
+                  "name": "open_interest_change",
+                  "observed_at": "2026-11-23T09:30:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0009118730360970773
+                },
+                {
+                  "available_at": "2026-11-23T09:33:04.916797+00:00",
+                  "name": "funding_rate",
+                  "observed_at": "2026-11-23T08:00:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.927e-05
+                }
+              ],
+              "payload_hash": "6c468bef6e44826add018d0a90e10274a46c183e9134c6b9603e9f949d96e719",
+              "price_at_detection": 2.999,
+              "source_schema_version": 1,
+              "state_after": "NORMAL",
+              "state_before": "NORMAL",
+              "symbol": "NEARUSDT",
+              "tier": "ACTIVE",
+              "watchdog_anomaly_score": 9.493279228602368,
+              "consumer_first_seen_at": "2026-11-23T10:13:41.934789+00:00",
+              "context_age_ms": 2903277.348,
+              "detection_latency_ms": 0.073,
+              "freshness_status": "UNKNOWN"
+            }
+          ],
+          "attribution_mode": "REPLAY_ONLY",
+          "availability_to_micro": "NOT_AVAILABLE",
+          "consumer_first_seen_at": "2026-11-23T10:13:41.983213+00:00",
+          "source_pit_status": "VALID",
+          "source_key": "standard",
+          "source_commit": "66cb0ff72ba0de73d32ca38806d8272c9e858bde",
+          "source_identity": "24e6f3d9e16fc724765ce8cc2078113701c7c6eb7401f833be477c8b34a501a4",
+          "source_release": "watchdog-unified-release-v1",
+          "source_mode": "DETECTION_ONLY",
+          "context_use": "CONTEXT_ONLY",
+          "dataset_identity": "watchdog-unified-live-v1-20261120T0921Z",
+          "provenance_sha256": "be0d8339252dfd20dbe442941733a844896e79b98d621be7433115a7e0845152",
+          "selection_truncated": true,
+          "selection_policy": "LATEST_BY_ELIGIBILITY_WITHIN_LOOKBACK",
+          "reason": "PIT_CONTEXT"
+        },
+        "forward_past_lookup": {
+          "watchdog_context_status": "UNAVAILABLE",
+          "pit_status": "UNAVAILABLE",
+          "freshness_status": "UNKNOWN",
+          "provenance_status": "VALID",
+          "source_family": "STANDARD",
+          "source_schema_version": null,
+          "source_interval": "UNKNOWN",
+          "matched_event_count": 0,
+          "events": [],
+          "attribution_mode": "REPLAY_ONLY",
+          "availability_to_micro": "NOT_AVAILABLE",
+          "consumer_first_seen_at": null,
+          "source_pit_status": "UNAVAILABLE",
+          "source_key": "standard",
+          "source_commit": "66cb0ff72ba0de73d32ca38806d8272c9e858bde",
+          "source_identity": "24e6f3d9e16fc724765ce8cc2078113701c7c6eb7401f833be477c8b34a501a4",
+          "source_release": "watchdog-unified-release-v1",
+          "source_mode": "DETECTION_ONLY",
+          "context_use": "CONTEXT_ONLY",
+          "dataset_identity": "watchdog-unified-live-v1-20261120T0921Z",
+          "provenance_sha256": "be0d8339252dfd20dbe442941733a844896e79b98d621be7433115a7e0845152",
+          "reason": "NOT_INGESTED_BEFORE_DECISION"
+        },
+        "diagnostic_as_of_only": true,
+        "max_rss_mib": 35.75,
+        "pass": true
+      },
+      "FAST": {
+        "source_path": "/opt/qtr/watchdog-shadow-data/watchdog-fast-watch-v2-retry-20261121T104333Z/events/events.jsonl",
+        "provenance_path": "/opt/qtr/watchdog-shadow-data/watchdog-fast-watch-v2-retry-20261121T104333Z/provenance.json",
+        "source_bytes_before": 19688967,
+        "source_bytes_after": 19688967,
+        "frozen_prefix_bytes": 19688967,
+        "prefix_sha256": "ab5bc0f1ff788bedf52117f82bdf58efca86500539f5e3ecbc2511133816dc6e",
+        "source_device": 64770,
+        "source_inode": 1065236,
+        "prefix_unchanged": true,
+        "scanned": 3190,
+        "valid": 3190,
+        "malformed": 0,
+        "maximum_line_bytes": 7136,
+        "schema_versions": {
+          "1": 3190
+        },
+        "consumer_totals": {
+          "processed": 3190,
+          "valid": 3190,
+          "duplicates": 0,
+          "conflicts": 0
+        },
+        "unsealed_dedup_rows": 0,
+        "provenance": {
+          "source_identity": "3e0f8bfffbd23ace760c5ce180cc12778b46c32ab7f3a611d701dc2994bd5040",
+          "source_family": "FAST",
+          "source_release": "UNKNOWN",
+          "source_commit": "155411e0bee81e227a014532951b3aa548c10fa8",
+          "dataset_identity": "UNKNOWN",
+          "provenance_sha256": "9f20c962786a07206baa14ce6402e07f5e9248139c7f652cf83069be47dd5073",
+          "source_mode": "FAST_WATCH_V2_SHADOW",
+          "source_interval": "1m",
+          "context_use": "EXPERIMENTAL_CONTEXT_ONLY"
+        },
+        "replay_lookup_example": {
+          "watchdog_context_status": "VALID",
+          "pit_status": "REPLAY_ONLY",
+          "freshness_status": "UNKNOWN",
+          "provenance_status": "VALID",
+          "source_family": "FAST",
+          "source_schema_version": 1,
+          "source_interval": "1m",
+          "matched_event_count": 8,
+          "events": [
+            {
+              "available_at": "2026-11-22T10:47:01.274362+00:00",
+              "detected_at": "2026-11-22T10:47:01.274635+00:00",
+              "detector_membership": [
+                "VOLUME_SHOCK",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104701.274635Z",
+              "event_time": "2026-11-22T10:46:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001654175862292479
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004127966976264194
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 4.661608541962757
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 2.862537024470436
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010330578512396382
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": -1.0683121522969685e-06
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 1.0683121522969685e-06
+                },
+                {
+                  "available_at": "2026-11-22T10:47:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:46:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0005066170986714663
+                }
+              ],
+              "payload_hash": "90444ce5be9d96676ad391ae6d758a7e7c60fb5ef2de72d8e93df2054089830e",
+              "price_at_detection": 0.969,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 18.7334998524711,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 61274.635,
+              "detection_latency_ms": 0.273,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:46:01.272940+00:00",
+              "detected_at": "2026-11-22T10:46:01.273243+00:00",
+              "detector_membership": [
+                "VOLUME_SHOCK",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104601.273243Z",
+              "event_time": "2026-11-22T10:45:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00186185618842751
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004132231404958681
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 5.566648807500137
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 2.848187684781841
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:46:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:45:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0007740981318744734
+                }
+              ],
+              "payload_hash": "6a9922dd5d58c556c90f7c73b8d3fd4356482bedd554c5bbf486fb57091f63f1",
+              "price_at_detection": 0.968,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 20.478050358186426,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 121274.635,
+              "detection_latency_ms": 0.303,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:45:01.273423+00:00",
+              "detected_at": "2026-11-22T10:45:01.273625+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104501.273625Z",
+              "event_time": "2026-11-22T10:44:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.001655458280610029
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0031023784901758043
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.6
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.1852193589883705
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 2.8039883335969655
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:45:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:44:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0007743269772175106
+                }
+              ],
+              "payload_hash": "4414ea0e33f39eef0547dc1d5b3a9622e619c66c6730b1fac2c01529555b830d",
+              "price_at_detection": 0.967,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 19.031061977502844,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 181274.635,
+              "detection_latency_ms": 0.202,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:44:01.274065+00:00",
+              "detected_at": "2026-11-22T10:44:01.274256+00:00",
+              "detector_membership": [
+                "RANGE_BUILDUP",
+                "VOLUME_SHOCK",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104401.274256Z",
+              "event_time": "2026-11-22T10:43:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0016556723854057622
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0031023784901758043
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.7
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 3.749275998803409
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 9.873871937476304
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:44:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:43:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0007743269772175106
+                }
+              ],
+              "payload_hash": "d281b42666b89b7a5154c6ffd74505044459dd6a034170bf1e6e85452b8f04f5",
+              "price_at_detection": 0.967,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 37.460590451741254,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 241274.635,
+              "detection_latency_ms": 0.191,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:43:01.273328+00:00",
+              "detected_at": "2026-11-22T10:43:01.273614+00:00",
+              "detector_membership": [
+                "VOLUME_SHOCK",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104301.273614Z",
+              "event_time": "2026-11-22T10:42:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0012420219200489882
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.005175983436853007
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 4.7731924538921024
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 6.746596617503723
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:43:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:42:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.000654377394803684
+                }
+              ],
+              "payload_hash": "695b3942ad112194fd11cac944c56ab5e3d501d20092b90931e0d26422f1c017",
+              "price_at_detection": 0.966,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 28.326265102928836,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 301274.635,
+              "detection_latency_ms": 0.286,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:42:01.273186+00:00",
+              "detected_at": "2026-11-22T10:42:01.273441+00:00",
+              "detector_membership": [
+                "COMPRESSION",
+                "VOLUME_SHOCK",
+                "VOLUME_ACCELERATION"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104201.273441Z",
+              "event_time": "2026-11-22T10:41:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010349825825748682
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.005175983436853007
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 8.262614289506665
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 4.302968655172709
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.0010341261633919352
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": -0.002069322850762445
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.002069322850762445
+                },
+                {
+                  "available_at": "2026-11-22T10:42:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:41:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.000654377394803684
+                }
+              ],
+              "payload_hash": "ee058eab7d1f20600adffba23bb74855fdfe0cb6822e96435ea31611e5c36ae5",
+              "price_at_detection": 0.966,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 28.1605564667434,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 361274.635,
+              "detection_latency_ms": 0.255,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:41:01.273102+00:00",
+              "detected_at": "2026-11-22T10:41:01.273362+00:00",
+              "detector_membership": [
+                "COMPRESSION",
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104101.273362Z",
+              "event_time": "2026-11-22T10:40:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0008279432451007478
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004136504653567739
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.5957611222245072
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3858377911767399
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0010351966873705098
+                },
+                {
+                  "available_at": "2026-11-22T10:41:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:40:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0005074036141134796
+                }
+              ],
+              "payload_hash": "ce647dcb8703379fe8d1d10db595992d7af4d61efb19f0ccd3713d88752d7e38",
+              "price_at_detection": 0.967,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 11.461625754015653,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 421274.635,
+              "detection_latency_ms": 0.26,
+              "freshness_status": "UNKNOWN"
+            },
+            {
+              "available_at": "2026-11-22T10:40:01.273654+00:00",
+              "detected_at": "2026-11-22T10:40:01.273923+00:00",
+              "detector_membership": [
+                "COMPRESSION",
+                "RANGE_BUILDUP"
+              ],
+              "event_id": "watchdog:GRAMUSDT:20261122T104001.273923Z",
+              "event_time": "2026-11-22T10:39:00+00:00",
+              "features": [
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "normalized_range_5",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0008283718984327237
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "range_width_10",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.004140786749482405
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "range_touch_density_10",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "relative_volume_20",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.4018852705331583
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "volume_acceleration_3",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.3155305378932481
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "price_change_1",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "price_acceleration",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "absolute_price_acceleration",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.0
+                },
+                {
+                  "available_at": "2026-11-22T10:40:00+00:00",
+                  "name": "realized_volatility_5",
+                  "observed_at": "2026-11-22T10:39:00+00:00",
+                  "unit": "ratio",
+                  "value": 0.00041450777202074464
+                }
+              ],
+              "payload_hash": "3032bdbe97f0e3288437f4e042bf14e40f4ecf1164776968cf9dd15eb4b86806",
+              "price_at_detection": 0.966,
+              "source_schema_version": 1,
+              "state_after": "COOLDOWN",
+              "state_before": "COOLDOWN",
+              "symbol": "GRAMUSDT",
+              "tier": "FAST_WATCH_SHADOW",
+              "watchdog_anomaly_score": 11.14216546082223,
+              "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+              "context_age_ms": 481274.635,
+              "detection_latency_ms": 0.269,
+              "freshness_status": "UNKNOWN"
+            }
+          ],
+          "attribution_mode": "REPLAY_ONLY",
+          "availability_to_micro": "NOT_AVAILABLE",
+          "consumer_first_seen_at": "2026-11-23T10:13:44.143758+00:00",
+          "source_pit_status": "VALID",
+          "source_key": "fast",
+          "source_commit": "155411e0bee81e227a014532951b3aa548c10fa8",
+          "source_identity": "3e0f8bfffbd23ace760c5ce180cc12778b46c32ab7f3a611d701dc2994bd5040",
+          "source_release": "UNKNOWN",
+          "source_mode": "FAST_WATCH_V2_SHADOW",
+          "context_use": "EXPERIMENTAL_CONTEXT_ONLY",
+          "dataset_identity": "UNKNOWN",
+          "provenance_sha256": "9f20c962786a07206baa14ce6402e07f5e9248139c7f652cf83069be47dd5073",
+          "selection_truncated": true,
+          "selection_policy": "LATEST_BY_ELIGIBILITY_WITHIN_LOOKBACK",
+          "reason": "PIT_CONTEXT"
+        },
+        "forward_past_lookup": {
+          "watchdog_context_status": "UNAVAILABLE",
+          "pit_status": "UNAVAILABLE",
+          "freshness_status": "UNKNOWN",
+          "provenance_status": "VALID",
+          "source_family": "FAST",
+          "source_schema_version": null,
+          "source_interval": "1m",
+          "matched_event_count": 0,
+          "events": [],
+          "attribution_mode": "REPLAY_ONLY",
+          "availability_to_micro": "NOT_AVAILABLE",
+          "consumer_first_seen_at": null,
+          "source_pit_status": "UNAVAILABLE",
+          "source_key": "fast",
+          "source_commit": "155411e0bee81e227a014532951b3aa548c10fa8",
+          "source_identity": "3e0f8bfffbd23ace760c5ce180cc12778b46c32ab7f3a611d701dc2994bd5040",
+          "source_release": "UNKNOWN",
+          "source_mode": "FAST_WATCH_V2_SHADOW",
+          "context_use": "EXPERIMENTAL_CONTEXT_ONLY",
+          "dataset_identity": "UNKNOWN",
+          "provenance_sha256": "9f20c962786a07206baa14ce6402e07f5e9248139c7f652cf83069be47dd5073",
+          "reason": "NOT_INGESTED_BEFORE_DECISION"
+        },
+        "diagnostic_as_of_only": true,
+        "max_rss_mib": 35.875,
+        "pass": true
+      }
+    },
+    "pass": true,
+    "max_rss_mib": 35.875
+  },
+  "memory_proof": {
+    "rows": 50000,
+    "source_bytes": 19300000,
+    "dedup_rows_on_disk": 50000,
+    "retained_contexts": 16,
+    "checkpoints": [
+      {
+        "processed": 256,
+        "rss_mib": 33.55859375,
+        "retained": 16
+      },
+      {
+        "processed": 10496,
+        "rss_mib": 35.68359375,
+        "retained": 16
+      },
+      {
+        "processed": 20736,
+        "rss_mib": 35.68359375,
+        "retained": 16
+      },
+      {
+        "processed": 30976,
+        "rss_mib": 35.68359375,
+        "retained": 16
+      },
+      {
+        "processed": 41216,
+        "rss_mib": 35.68359375,
+        "retained": 16
+      },
+      {
+        "processed": 50000,
+        "rss_mib": 35.68359375,
+        "retained": 16
+      }
+    ],
+    "growth_mib": 2.125,
+    "max_rss_mib": 35.68359375,
+    "elapsed_seconds": 4.863438071683049,
+    "limits": {
+      "batch_rows": 256,
+      "batch_bytes": 1048576,
+      "symbols_per_source": 256,
+      "events_per_symbol": 16,
+      "matched_events": 4,
+      "retention_seconds": 60,
+      "lookback_seconds": 30,
+      "standard_fresh_seconds": null,
+      "fast_fresh_seconds": null
+    },
+    "pass": true
+  },
+  "forward_pit_contract": {
+    "consumer_first_seen_at": "After durable validated admission, conservative UTC seal; immutable after non-NULL",
+    "interrupted_sealing": "NULL pending is unavailable; restart seals with actual later clock, never historical producer time",
+    "duplicate_replay": "Preserves original timestamp across restart",
+    "clock_regression": "Durable clock floor fails closed",
+    "default_lookup": "FORWARD; no refresh, wait or polling",
+    "required_order": "event_time <= available_at <= detected_at <= consumer_first_seen_at <= micro_decision_at",
+    "features": "Every raw feature observed_at <= available_at <= detected_at",
+    "replay": "Explicit REPLAY_ONLY, never promoted; past decision does not acquire forward evidence",
+    "record_fields": [
+      "consumer_first_seen_at",
+      "consumed_at",
+      "attribution_written_at",
+      "requested_attribution_mode",
+      "attribution_mode",
+      "availability_to_micro",
+      "source_pit_status"
+    ],
+    "record_first_seen": "Maximum of returned event first-seen timestamps; NULL for no matches",
+    "attribution_written_at": "First persistence attempt timestamp; not a post-fsync hardware timestamp",
+    "unavailable_rows": "REPLAY_ONLY plus UNKNOWN/NOT_AVAILABLE; never eligible forward evidence",
+    "mode_binding": "Requested attribution mode bound to output owner; separate state root required to change"
+  },
+  "configuration": {
+    "source_registry": "Explicit pinned sources JSON; no path/schema guessing",
+    "state_db": "<state-root>/qtr_micro_watchdog_context_cursor.sqlite3",
+    "shadow_journal": "<state-root>/qtr_micro_watchdog_context_shadow.jsonl",
+    "input": "Read-only existing EntryFeature schema1 telemetry, after independent Micro decision",
+    "attribution_mode_default": "FORWARD",
+    "research_replay_flag": "--attribution-mode REPLAY_ONLY",
+    "limits": "Immutable ContextLimits API; CLI defaults bound to cursor",
+    "standard_interval": "UNKNOWN",
+    "fast_interval": "1m from explicit manifest",
+    "standard_freshness_default": "UNKNOWN",
+    "fast_freshness_default": "UNKNOWN",
+    "fast_context_use": "EXPERIMENTAL_CONTEXT_ONLY"
+  },
+  "bounds": {
+    "sources_max": 4,
+    "batch_rows_default": 256,
+    "batch_rows_max": 1024,
+    "batch_bytes_default": 1048576,
+    "batch_bytes_max": 4194304,
+    "source_line_bytes_max": 65536,
+    "metadata_bytes_max": 65536,
+    "symbols_per_source_default": 256,
+    "symbols_per_source_max": 1024,
+    "contexts_per_symbol_default": 128,
+    "contexts_per_symbol_max": 512,
+    "matched_events_max": 8,
+    "retention_seconds": 172800,
+    "lookback_seconds": 3600,
+    "feature_input_max": 32,
+    "sequence_step_max": 256,
+    "projected_event_bytes_max": 16384,
+    "attribution_line_bytes_max": 131072,
+    "cli_refresh_batches_max": 128,
+    "sqlite_cache_kib": 2048,
+    "sqlite_busy_timeout_ms": 50,
+    "lock_timeout_ms": 50,
+    "sqlite_vm_ops_budget": 5000000,
+    "sqlite_value_bytes_max": 262144,
+    "durable_disk_history_constant": false,
+    "full_file_materialization": false
+  },
+  "strategy_equivalence": {
+    "baseline_source_files": 96,
+    "baseline_source_files_changed": 0,
+    "direction_score_entry_stop_targets_equal": true,
+    "lifecycle_equal": true,
+    "modes": [
+      "FORWARD",
+      "REPLAY_ONLY"
+    ],
+    "directions": [
+      "LONG",
+      "SHORT"
+    ],
+    "lookup_conditions": [
+      "VALID",
+      "EXCEPTION"
+    ],
+    "runtime_hooks_added": false,
+    "production_semantic_diff": "NONE"
+  },
+  "limitations": [
+    "FAST retry service is pre-existing failed; its historical journal is validated read-only. No liveness or early-detection claim.",
+    "Real examples are diagnostic historical joins, explicitly REPLAY_ONLY / NOT_AVAILABLE, not live Micro trades or causal performance.",
+    "STANDARD source interval and default freshness remain UNKNOWN; late detections are not early-entry signals.",
+    "CLI only attributes decisions already present in EntryFeature telemetry.",
+    "Bounded cache can return HISTORY_NOT_RETAINED; durable disk histories grow and disk exhaustion fails closed.",
+    "Checkpoint anchors are not a cryptographic audit of every old middle byte; immutable producer contract required.",
+    "No clock-accuracy certificate or real-time filesystem-latency guarantee; separate process cannot delay independent Micro."
+  ],
+  "blockers": [],
+  "safety": {
+    "production_data_read_only": true,
+    "producer_sqlite_opened": false,
+    "telegram_transport": false,
+    "control_snapshot_source": false,
+    "production_logic_modified": false,
+    "production_config_changed": false,
+    "deployed": false,
+    "services_restarted": false,
+    "live_enabled": false,
+    "new_sample_started": false,
+    "pushed": false,
+    "merged": false,
+    "task_file_modified_by_agent": false
+  }
+}
