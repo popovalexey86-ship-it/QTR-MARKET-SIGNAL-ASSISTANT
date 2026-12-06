@@ -14,6 +14,10 @@ from market_signal_assistant.qtr_micro_scalper.control_models import (
     MAX_TEXT,
     RuntimeDetails,
 )
+from market_signal_assistant.qtr_micro_scalper.cost_aware_execution import (
+    CostAwareExecutionShadowRuntime,
+    CostAwareMetrics,
+)
 from market_signal_assistant.qtr_micro_scalper.data.liquidity import (
     LiquidityBookFrame,
     LiquidityIntelligenceLayer,
@@ -26,7 +30,11 @@ from market_signal_assistant.qtr_micro_scalper.data.models import (
     OrderBookEvent,
     PublicTradeEvent,
 )
-from market_signal_assistant.qtr_micro_scalper.data.orderbook import OrderBookState
+from market_signal_assistant.qtr_micro_scalper.data.orderbook import (
+    OrderBookProcessResult,
+    OrderBookProcessStatus,
+    OrderBookState,
+)
 from market_signal_assistant.qtr_micro_scalper.data.trades import (
     IngestStatus,
     TradeFlowAccumulator,
@@ -195,6 +203,12 @@ class LiveShadowPipelineMetrics:
     protected_runner_capacity_rejections: int = 0
     protected_runner_errors: int = 0
     protected_runner_warning: str | None = None
+    cost_aware_active_trades: int = 0
+    cost_aware_retained_quotes: int = 0
+    cost_aware_queue_depth: int = 0
+    cost_aware_dropped_commands: int = 0
+    cost_aware_errors: int = 0
+    cost_aware_warning: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,6 +242,7 @@ class LiveShadowPipeline:
         holding_experiment: HoldingExperimentRuntime | None = None,
         micro_profit_experiment: MicroProfitExperimentRuntime | None = None,
         protected_runner: ProtectedRunnerRuntime | None = None,
+        cost_aware_execution: CostAwareExecutionShadowRuntime | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         normalized = tuple(
@@ -267,6 +282,9 @@ class LiveShadowPipeline:
         self._holding_experiment = holding_experiment
         self._micro_profit_experiment = micro_profit_experiment
         self._protected_runner = protected_runner
+        self._cost_aware_execution = cost_aware_execution
+        self._cost_aware_errors = 0
+        self._cost_aware_warning: str | None = None
         self._micro_evidence: dict[str, ContinuationEvidence] = {}
         self._previous_frames: dict[str, LiquidityBookFrame] = {}
         self._current_frames: dict[str, LiquidityBookFrame] = {}
@@ -315,6 +333,7 @@ class LiveShadowPipeline:
         holding_experiment: HoldingExperimentRuntime | None = None,
         micro_profit_experiment: MicroProfitExperimentRuntime | None = None,
         protected_runner: ProtectedRunnerRuntime | None = None,
+        cost_aware_execution: CostAwareExecutionShadowRuntime | None = None,
     ) -> LiveShadowPipeline:
         """Compose lazy Bybit public streams without opening a connection."""
 
@@ -330,6 +349,14 @@ class LiveShadowPipeline:
         def applied_sink(event: MarketDataEvent) -> None:
             holder[0].enqueue_event(event, already_applied=True)
 
+        def cost_book_sink(
+            event: OrderBookEvent, result: OrderBookProcessResult
+        ) -> None:
+            # Preserve the existing generic sink/Champion acceptance behavior;
+            # only execution telemetry consumes the explicit book apply status.
+            if result.status is not OrderBookProcessStatus.IGNORED_STALE:
+                holder[0]._cost_observe_book(event)
+
         def liquidation_sink(event: LiquidationEvent) -> None:
             holder[0].enqueue_event(event)
 
@@ -343,6 +370,7 @@ class LiveShadowPipeline:
             normalized,
             websocket_factory=websocket_factory,
             event_sink=applied_sink,
+            book_observer=cost_book_sink if cost_aware_execution is not None else None,
         )
         liquidations = LiquidationCollector(
             normalized,
@@ -368,6 +396,7 @@ class LiveShadowPipeline:
             holding_experiment=holding_experiment,
             micro_profit_experiment=micro_profit_experiment,
             protected_runner=protected_runner,
+            cost_aware_execution=cost_aware_execution,
         )
         holder.append(pipeline)
         return pipeline
@@ -395,6 +424,16 @@ class LiveShadowPipeline:
             protected.update(self._micro_profit_experiment.protected_symbols())
         if self._protected_runner is not None:
             protected.update(self._protected_runner.protected_symbols())
+        if self._cost_aware_execution is not None:
+            try:
+                # This observer has no independent holding horizon. Worker lag
+                # must never retain a symbol after Champion lifecycle completion.
+                protected.update(
+                    set(self._cost_aware_execution.protected_symbols())
+                    & set(self._lifecycle.tracked_symbols())
+                )
+            except (OSError, RuntimeError, ValueError) as exc:
+                self._record_cost_aware_error(exc)
         snapshot = manager.refresh(
             at=self._clock(),
             protected_symbols=protected,
@@ -581,6 +620,12 @@ class LiveShadowPipeline:
             except (OSError, RuntimeError, ValueError) as exc:
                 self._record_protected_runner_error(exc)
 
+        if self._cost_aware_execution is not None:
+            try:
+                await asyncio.to_thread(self._cost_aware_execution.close)
+            except (OSError, RuntimeError, ValueError) as exc:
+                self._record_cost_aware_error(exc)
+
     def enqueue_event(
         self,
         event: MarketDataEvent,
@@ -633,8 +678,7 @@ class LiveShadowPipeline:
             except OSError as exc:
                 self._errors += 1
                 self._background_error = (
-                    "Critical shadow persistence failure: "
-                    f"{type(exc).__name__}: {exc}"
+                    f"Critical shadow persistence failure: {type(exc).__name__}: {exc}"
                 )
                 return PipelineProcessResult(
                     symbol=symbol,
@@ -687,6 +731,12 @@ class LiveShadowPipeline:
             if self._protected_runner is not None
             else None
         )
+        cost: CostAwareMetrics | None = None
+        if self._cost_aware_execution is not None:
+            try:
+                cost = self._cost_aware_execution.metrics()
+            except (OSError, RuntimeError, ValueError) as exc:
+                self._record_cost_aware_error(exc)
         return LiveShadowPipelineMetrics(
             market_events_received=self._received,
             duplicate_events_suppressed=self._duplicates,
@@ -759,6 +809,13 @@ class LiveShadowPipeline:
             protected_runner_capacity_rejections=(
                 protected_runner.capacity_rejections if protected_runner else 0
             ),
+            cost_aware_active_trades=cost.active_trades if cost else 0,
+            cost_aware_retained_quotes=cost.retained_quotes if cost else 0,
+            cost_aware_queue_depth=cost.queue_depth if cost else 0,
+            cost_aware_dropped_commands=cost.dropped_commands if cost else 0,
+            cost_aware_errors=self._cost_aware_errors + (cost.errors if cost else 0),
+            cost_aware_warning=self._cost_aware_warning
+            or (cost.last_warning if cost else None),
             protected_runner_errors=self._protected_runner_errors,
             protected_runner_warning=(
                 self._protected_runner_warning
@@ -848,6 +905,18 @@ class LiveShadowPipeline:
         if already_applied and isinstance(event, OrderBookEvent):
             self._capture_book_frame(event.symbol, as_of=as_of)
 
+        if isinstance(event, OrderBookEvent) and not already_applied:
+            self._cost_observe_book(event)
+        if (
+            isinstance(event, PublicTradeEvent)
+            and self._cost_aware_execution is not None
+        ):
+            try:
+                self._cost_aware_execution.observe_public_trade(
+                    event, observed_at=self._clock()
+                )
+            except (OSError, RuntimeError, ValueError) as exc:
+                self._record_cost_aware_error(exc)
         self._received += 1
         journal_before = self._orchestrator.metrics().journal_records
         lifecycle_results = self._lifecycle.process_event(event)
@@ -870,6 +939,9 @@ class LiveShadowPipeline:
             ),
             None,
         )
+        for lifecycle_result in lifecycle_results:
+            if lifecycle_result.trade is not None:
+                self._cost_sync_trade(lifecycle_result.trade, activation=False)
         micro_records: list[MicroProfitRecord] = []
         if self._micro_profit_experiment is not None:
             try:
@@ -883,9 +955,7 @@ class LiveShadowPipeline:
                     )
             except (OSError, RuntimeError, ValueError) as exc:
                 self._record_micro_profit_error(exc)
-        if self._protected_runner is not None and isinstance(
-            event, PublicTradeEvent
-        ):
+        if self._protected_runner is not None and isinstance(event, PublicTradeEvent):
             try:
                 self._protected_runner.observe_micro_records(
                     micro_records,
@@ -934,10 +1004,7 @@ class LiveShadowPipeline:
                 )
             except (OSError, RuntimeError, ValueError) as exc:
                 self._record_micro_profit_error(exc)
-        if (
-            self._protected_runner is not None
-            and continuation_evidence is not None
-        ):
+        if self._protected_runner is not None and continuation_evidence is not None:
             try:
                 self._protected_runner.update_evidence(continuation_evidence)
                 self._protected_runner.observe_micro_records(
@@ -984,6 +1051,7 @@ class LiveShadowPipeline:
         after_journal = self._orchestrator.metrics().journal_records
         if decision.trade is not None:
             self._lifecycle.activate(decision.trade)
+            self._cost_sync_trade(decision.trade, activation=True)
             if self._holding_experiment is not None:
                 try:
                     holding_activation = self._holding_experiment.activate(
@@ -1033,6 +1101,35 @@ class LiveShadowPipeline:
             events=tuple(emitted),
             reason="Fresh market snapshot processed by the shadow orchestrator.",
         )
+
+    def _record_cost_aware_error(self, exc: Exception) -> None:
+        self._cost_aware_errors += 1
+        self._cost_aware_warning = f"Cost-aware observer: {type(exc).__name__}: {exc}"[
+            :240
+        ]
+
+    def _cost_observe_book(self, event: OrderBookEvent) -> None:
+        observer = self._cost_aware_execution
+        if observer is None:
+            return
+        try:
+            observer.observe_book(
+                event, self._book_provider(event.symbol), observed_at=self._clock()
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._record_cost_aware_error(exc)
+
+    def _cost_sync_trade(self, trade: ShadowTrade, *, activation: bool) -> None:
+        observer = self._cost_aware_execution
+        if observer is None:
+            return
+        try:
+            if activation:
+                observer.sync_trade(trade, observed_at=self._clock())
+            else:
+                observer.observe_lifecycle(trade, observed_at=self._clock())
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._record_cost_aware_error(exc)
 
     def _append_journal_update(
         self,
@@ -1209,22 +1306,19 @@ class LiveShadowPipeline:
     def _record_holding_experiment_error(self, exc: Exception) -> None:
         self._holding_experiment_errors += 1
         self._holding_experiment_warning = (
-            "Holding experiment isolated failure: "
-            f"{type(exc).__name__}: {exc}"
+            f"Holding experiment isolated failure: {type(exc).__name__}: {exc}"
         )
 
     def _record_micro_profit_error(self, exc: Exception) -> None:
         self._micro_profit_errors += 1
         self._micro_profit_warning = (
-            "Micro profit experiment isolated failure: "
-            f"{type(exc).__name__}: {exc}"
+            f"Micro profit experiment isolated failure: {type(exc).__name__}: {exc}"
         )
 
     def _record_protected_runner_error(self, exc: Exception) -> None:
         self._protected_runner_errors += 1
         self._protected_runner_warning = (
-            "Protected runner experiment isolated failure: "
-            f"{type(exc).__name__}: {exc}"
+            f"Protected runner experiment isolated failure: {type(exc).__name__}: {exc}"
         )
 
 

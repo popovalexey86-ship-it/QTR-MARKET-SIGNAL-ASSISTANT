@@ -65,6 +65,19 @@ class OrderBookSimulation:
     results: tuple[OrderBookProcessResult, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class OrderBookTop:
+    """Atomic read-only L1 view; identity and quantities share one book lock."""
+
+    symbol: str
+    exchange_at: datetime | None
+    update_id: int | None
+    cross_sequence: int | None
+    bid: OrderBookLevel | None
+    ask: OrderBookLevel | None
+    ready: bool
+
+
 class OrderBookState:
     """Thread-safe local order book reconstructed from normalized events."""
 
@@ -156,6 +169,20 @@ class OrderBookState:
                 imbalance_l50=_imbalance(bids, asks, levels=50),
                 ready=not reasons,
                 health_reasons=reasons,
+            )
+
+    def top_of_book(self) -> OrderBookTop:
+        with self._lock:
+            bid = max(self._bids) if self._bids else None
+            ask = min(self._asks) if self._asks else None
+            return OrderBookTop(
+                self._symbol,
+                self._last_exchange_at,
+                self._last_update_id,
+                self._last_cross_sequence,
+                OrderBookLevel(bid, self._bids[bid]) if bid is not None else None,
+                OrderBookLevel(ask, self._asks[ask]) if ask is not None else None,
+                not self._health_reasons_locked(),
             )
 
     def levels(
@@ -362,8 +389,7 @@ def _microprice(
     if total_quantity == 0:
         return None
     return (
-        best_ask.price * best_bid.quantity
-        + best_bid.price * best_ask.quantity
+        best_ask.price * best_bid.quantity + best_bid.price * best_ask.quantity
     ) / total_quantity
 
 

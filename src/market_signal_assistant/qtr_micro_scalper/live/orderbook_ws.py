@@ -9,7 +9,10 @@ from market_signal_assistant.qtr_micro_scalper.data.models import (
     OrderBookEventType,
     OrderBookLevel,
 )
-from market_signal_assistant.qtr_micro_scalper.data.orderbook import OrderBookState
+from market_signal_assistant.qtr_micro_scalper.data.orderbook import (
+    OrderBookProcessResult,
+    OrderBookState,
+)
 from market_signal_assistant.qtr_micro_scalper.live.collector import (
     BybitPublicStream,
     WebSocketFactory,
@@ -25,6 +28,8 @@ class OrderBookCollector(BybitPublicStream):
         depth: int = 50,
         websocket_factory: WebSocketFactory = default_websocket_factory,
         event_sink: Callable[[OrderBookEvent], None] | None = None,
+        book_observer: Callable[[OrderBookEvent, OrderBookProcessResult], None]
+        | None = None,
         heartbeat_seconds: float = 20.0,
         reconnect_seconds: float = 0.25,
     ) -> None:
@@ -37,6 +42,7 @@ class OrderBookCollector(BybitPublicStream):
             for symbol in normalized
         }
         self._event_sink = event_sink
+        self._book_observer = book_observer
         super().__init__(
             topics=(f"orderbook.{depth}.{symbol}" for symbol in normalized),
             websocket_factory=websocket_factory,
@@ -64,6 +70,7 @@ class OrderBookCollector(BybitPublicStream):
             raise
         for symbol in current - desired:
             self._states.pop(symbol, None)
+
     def state(self, symbol: str) -> OrderBookState:
 
         return self._states[symbol.strip().upper()]
@@ -72,7 +79,9 @@ class OrderBookCollector(BybitPublicStream):
         event = parse_orderbook_message(payload)
         if event is None or event.symbol not in self._states:
             return 0
-        self._states[event.symbol].process(event)
+        result = self._states[event.symbol].process(event)
+        if self._book_observer is not None:
+            self._book_observer(event, result)
         if self._event_sink is not None:
             self._event_sink(event)
         return 1
