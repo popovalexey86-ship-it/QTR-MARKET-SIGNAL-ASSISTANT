@@ -1,0 +1,492 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T19:30:06.022520+00:00",
+  "verdict": "READY_FOR_REVIEW",
+  "baseline_commit": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+  "source_worktree": "/opt/qtr/scalper-shadow",
+  "source_branch": "deploy/scalper-shadow-bounded-memory-oom-e149",
+  "source_head_after": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+  "source_status_after": "",
+  "worktree": "/opt/qtr/scalper-cost-aware-execution-shadow-v1",
+  "branch": "feature/scalper-cost-aware-execution-shadow-v1",
+  "implementation_commit": "0170b4c361ce1ff83cae5edfb16663aa82e75efa",
+  "implementation_parent": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+  "implementation_commit_message": "feat(scalper): add cost-aware execution shadow v1",
+  "files_changed": [
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py",
+    "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py",
+    "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+    "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+    "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+    "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+    "scripts/audit/scalper_cost_aware_resource_proof.py",
+    "docs/scalper_cost_aware_execution_shadow_v1.md",
+    "reports/scalper_cost_aware_execution_shadow_v1.json"
+  ],
+  "implementation_files": [
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py",
+    "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py",
+    "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+    "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+    "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+    "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+    "scripts/audit/scalper_cost_aware_resource_proof.py",
+    "docs/scalper_cost_aware_execution_shadow_v1.md"
+  ],
+  "implementation_file_sha256": {
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py": "5bd3d622883301d9ddf242ac0c347cee812143cdb4d439c77a75994325f91c79",
+    "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py": "e45d6e5f1137c7b3606fe912dbd96aafee48a88ea27e2fa9c68de494319f81bd",
+    "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py": "7f2903a6cab537848d591fc2cf1b0aa0241f319c5f9d5f430f6794c11699c61b",
+    "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py": "9250374f02ff82c89dd75bac45a4d59d21cf966921c5b44d507d7e2c67a12ccd",
+    "src/market_signal_assistant/qtr_micro_scalper/pipeline.py": "c98f71d698952f3fbf3cf21f65eb885fb07d7b2ad2707b742435f5a55e1aea79",
+    "tests/qtr_micro_scalper/test_cost_aware_execution.py": "e5691eccc65a9fd54c6063920aba1e14527420b2389b7eac784c4b248af41a98",
+    "tests/qtr_micro_scalper/test_cost_aware_pipeline.py": "a1c2712c38183d1393801f5b029cf54e7c079ce1427e3386da2f7bc7e68b3c17",
+    "scripts/audit/scalper_cost_aware_resource_proof.py": "2cc6a5818ffc33558855ef831e57d614c4ba1970ddd2e67f8cda73ef5315cde9",
+    "docs/scalper_cost_aware_execution_shadow_v1.md": "032f2219adecd66948461845186cff2717fa16abd13b1c5216f6ef99e4beb15a"
+  },
+  "report_commit_policy": "Separate report commit includes actual implementation SHA; it changes only this report.",
+  "versions": {
+    "terminal_journal_schema": 1,
+    "sqlite_index_user_version": 1,
+    "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+    "tools": {
+      "pytest": "9.2.0",
+      "pytest-asyncio": "1.5.0",
+      "ruff": "0.17.6",
+      "mypy": "2.4.1"
+    }
+  },
+  "configuration_defaults": {
+    "maximum_quote_age_ms": 1000.0,
+    "maker_fee_rate": 0.0002,
+    "taker_fee_rate": 0.00055,
+    "maximum_active_trades": 256,
+    "maximum_quotes_per_symbol": 2048,
+    "maximum_total_quotes": 16384,
+    "quote_retention_seconds": 900.0,
+    "queue_capacity": 2048,
+    "recent_terminal_capacity": 1024
+  },
+  "fee_rate_source": "RESEARCH_SCENARIO",
+  "depth_model": "TOP_OF_BOOK_ONLY",
+  "primary_metric": "net_r_taker_taker per one base unit / original Champion risk_per_unit",
+  "architecture": {
+    "pipeline_argument": "CostAwareExecutionShadowRuntime | None = None",
+    "auto_enable_or_env_change": false,
+    "public_source": "Existing normalized OrderBookEvent / OrderBookState and PublicTradeEvent streams only",
+    "live_hook": "Optional collector post-process status callback; IGNORED_STALE excluded; invalid books mark incomplete; original generic sink preserved",
+    "capture": "Atomic readonly L1 identity/price/quantity snapshot before pipeline queue delay",
+    "pipeline_hook_operations": "Bounded immutable capture/compact trade view and put_nowait only; no journal, SQLite, quote waits or worker joins",
+    "worker": "Single daemon worker owns timelines/pricing/durable I/O",
+    "event_views": "Only ENTRY and terminal with fixed reason retained in queue; source event history <=32 validated",
+    "failure_isolation": "OSError/RuntimeError/ValueError -> dedicated counters/warning; worker startup errors published even without market activity",
+    "overload": "Bounded non-waiting offer; dropped-command counter/epoch marks affected state incomplete; never suppresses Champion",
+    "dynamic_universe": "Protection intersected with existing Champion lifecycle; no observer-only universe expansion",
+    "no_new_network_connections": true,
+    "can_place_orders": false
+  },
+  "pit_contract": {
+    "quote_selection": "Newest eligible accepted quote.exchange_at <= lifecycle_event.occurred_at; arrival order tie-break",
+    "receipt": "collector_known_at <= quote.received_at <= attribution_observed_at",
+    "observation": "collector_known_at <= quote.observed_at <= attribution_observed_at",
+    "ingestion_order": "quote.observation_sequence > collector_known_sequence (equal timestamps cannot inherit earlier trade quotes)",
+    "lifecycle_clock": "planned_at <= occurred_at <= attribution_observed_at",
+    "freshness": "0 <= age_ms <= configured maximum_quote_age_ms",
+    "entry_is_frozen_on_first_attribution": true,
+    "future_or_latest_fallback": false,
+    "interpolation_or_historical_backfill": false,
+    "trade_or_midpoint_execution_price": false,
+    "historical_quotes_reconstructed_after_restart": false,
+    "invalid_book_policy": "Invalid markers prevent fallback to an older healthy book",
+    "eviction_policy": "Coverage floor fails incomplete when a newer eligible frame may have been discarded",
+    "qualification": "Exchange-time PIT at lifecycle time, receipt/ingestion proven by later attribution; receipt is not falsely claimed to precede lifecycle T."
+  },
+  "fee_and_r_formulas": {
+    "LONG": {
+      "entry": "best_ask",
+      "exit": "best_bid",
+      "gross_pnl_per_unit": "exit_bid - entry_ask"
+    },
+    "SHORT": {
+      "entry": "best_bid",
+      "exit": "best_ask",
+      "gross_pnl_per_unit": "entry_bid - exit_ask"
+    },
+    "fees_per_unit": "(taker_entry_price + taker_exit_price) * configured taker_fee_rate",
+    "gross_executable_r": "gross_pnl_per_unit / original risk_per_unit",
+    "fees_r": "fees_per_unit / original risk_per_unit",
+    "net_r_taker_taker": "gross_executable_r - fees_r",
+    "unpriced": "All both-side metrics NULL; no model-price fallback",
+    "quantity": "One base unit requires both L1 sides >=1, otherwise UNPRICED_INSUFFICIENT_L1",
+    "account_fee_claim": false,
+    "actual_position_size_known": false,
+    "partial_exits": "Full one-unit ENTRY-to-terminal reference; ignores Champion partial TP1 quantities, explicitly flagged"
+  },
+  "maker_feasibility": {
+    "placement": "First valid post-activation quote within Champion entry window; LONG bid / SHORT ask; observation time never backdated",
+    "evidence": "Matching aggressor public prints after placement, <=entry expiry and <=terminal cutoff",
+    "statuses": [
+      "NOT_EVALUATED",
+      "NOT_TOUCHED",
+      "TOUCHED_QUEUE_UNKNOWN",
+      "TRADED_THROUGH_QUEUE_UNKNOWN",
+      "DATA_INCOMPLETE"
+    ],
+    "FILLED_emitted": false,
+    "maker_fill_proven": false,
+    "maker_queue_position_known": false,
+    "maker_net_r": null,
+    "coverage": "Observed public prints only, not proof of complete feed or queue priority"
+  },
+  "memory_bounds": {
+    "maximum_active_trades_default": 256,
+    "maximum_active_trades_hard_cap": 1024,
+    "quotes_per_symbol_default": 2048,
+    "quotes_per_symbol_hard_cap": 8192,
+    "total_quotes_default": 16384,
+    "total_quotes_hard_cap": 131072,
+    "queue_capacity_default": 2048,
+    "queue_hard_cap": 8192,
+    "retention_seconds_default": 900,
+    "recent_terminal_ids_default": 1024,
+    "recent_terminal_ids_hard_cap": 10000,
+    "record_line_bytes_max": 16384,
+    "sqlite_cache_kib": 2048,
+    "sqlite_value_length_limit_bytes": 32768,
+    "source_trade_id_length_max": 256,
+    "symbol_length_max": 32,
+    "source_trade_events_max": 32,
+    "queued_trade_events_max": 2,
+    "raw_orderbooks_or_event_history_retained": false,
+    "historical_id_python_map": false,
+    "durable_disk_history_constant_size": false
+  },
+  "restart_and_exactly_once": {
+    "journal": "data/qtr_micro_scalper_cost_aware_execution_shadow.jsonl",
+    "sqlite_sidecar": "<journal>.sqlite3",
+    "writer_lock": "<journal>.lock",
+    "single_writer": "Linux flock, lazy worker-only import",
+    "dedup": "Durable indexed primary key trade_id, SHA256 line hash; no startup ID set in RAM",
+    "bootstrap": "Streaming bounded readline(16385), incremental SQLite commits/checkpoint",
+    "steady_append": "Checkpoint/EOF only; no repeated full-history recovery",
+    "durability": "JSONL flush/fsync before transactional dedup/checkpoint acknowledgement",
+    "orphan_complete_line": "Recovered once without duplicate append after interrupted acknowledgement",
+    "partial_mutation_corruption": "Fail closed; never repair/truncate/rename evidence",
+    "config_ownership": "Immutable config_hash owner and per-record config hash",
+    "loss_semantics": "AT_MOST_ONCE_PER_TRADE_ID; missing records possible under queue/disk failure, exposed by dedicated metrics",
+    "volatile_state": "Lost timelines/old trades -> DATA_INCOMPLETE with NULL metrics; no past quotes invented"
+  },
+  "tests": {
+    "focused_passed": 44,
+    "scalper_passed": 752,
+    "full_repo_passed": 1254,
+    "counts_overlap": true,
+    "pipeline_equivalence": "Enabled/disabled and forced observer exceptions compare identical Champion results/journal, including lifecycle processing",
+    "live_collector_regression": "Captures exact pre-queue applied identity; ignored stale update cannot supply forward quote",
+    "startup_health": "Failure visible without market activity",
+    "no_network": "Pricing tests deny socket connects; live collector tests use forbidden factories; resource proof has zero connections"
+  },
+  "validation": {
+    "focused": {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+        "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+        "-q",
+        "--basetemp=.test_tmp/accepted-focused",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "/opt/qtr/scalper-cost-aware-execution-shadow-v1/.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.",
+        "The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.",
+        "",
+        "  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))",
+        "............................................                             [100%]",
+        "44 passed in 3.56s"
+      ],
+      "elapsed_seconds": 3.9663962461054325
+    },
+    "scalper": {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "tests/qtr_micro_scalper",
+        "-q",
+        "--basetemp=.test_tmp/accepted-scalper",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "........................................................................ [ 47%]",
+        "........................................................................ [ 57%]",
+        "........................................................................ [ 67%]",
+        "........................................................................ [ 76%]",
+        "........................................................................ [ 86%]",
+        "........................................................................ [ 95%]",
+        "................................                                         [100%]",
+        "752 passed in 21.84s"
+      ],
+      "elapsed_seconds": 22.34637745656073
+    },
+    "full": {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--basetemp=.test_tmp/accepted-full",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "........................................................................ [ 68%]",
+        "........................................................................ [ 74%]",
+        "........................................................................ [ 80%]",
+        "........................................................................ [ 86%]",
+        "........................................................................ [ 91%]",
+        "........................................................................ [ 97%]",
+        "..............................                                           [100%]",
+        "1254 passed in 23.64s"
+      ],
+      "elapsed_seconds": 24.306596715003252
+    },
+    "ruff": {
+      "command": [
+        ".venv/bin/ruff",
+        "check",
+        "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+        "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py",
+        "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+        "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+        "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+        "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+        "scripts/audit/scalper_cost_aware_resource_proof.py"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "All checks passed!"
+      ],
+      "elapsed_seconds": 0.016598571091890335
+    },
+    "format": {
+      "command": [
+        ".venv/bin/ruff",
+        "format",
+        "--check",
+        "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+        "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py",
+        "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py",
+        "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py",
+        "src/market_signal_assistant/qtr_micro_scalper/pipeline.py",
+        "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+        "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+        "scripts/audit/scalper_cost_aware_resource_proof.py"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "8 files already formatted"
+      ],
+      "elapsed_seconds": 0.006770730018615723
+    },
+    "mypy": {
+      "command": [
+        ".venv/bin/mypy",
+        "src",
+        "scripts/audit/scalper_cost_aware_resource_proof.py"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "Success: no issues found in 102 source files"
+      ],
+      "elapsed_seconds": 0.23866248689591885
+    },
+    "compile": {
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "compileall",
+        "-q",
+        "src",
+        "tests",
+        "scripts/audit/scalper_cost_aware_resource_proof.py"
+      ],
+      "exit_code": 0,
+      "tail": [],
+      "elapsed_seconds": 0.047692544758319855
+    },
+    "resource": {
+      "command": [
+        ".venv/bin/python",
+        "scripts/audit/scalper_cost_aware_resource_proof.py"
+      ],
+      "exit_code": 0,
+      "tail": [
+        "    \"quote_retention_seconds\": 900.0,",
+        "    \"queue_capacity\": 512,",
+        "    \"recent_terminal_capacity\": 1024",
+        "  },",
+        "  \"elapsed_seconds\": 16.64487225189805,",
+        "  \"production_data_read\": false,",
+        "  \"network_connections\": 0",
+        "}"
+      ],
+      "elapsed_seconds": 16.904098447412252
+    }
+  },
+  "resource_proof": {
+    "pass": true,
+    "quote_observations": 100000,
+    "samples": [
+      {
+        "observations": 10000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 20000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 30000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 40000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 50000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 60000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 70000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 80000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 90000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      },
+      {
+        "observations": 100000,
+        "rss_mib": 33.5,
+        "retained_quotes": 64,
+        "queue_depth": 0
+      }
+    ],
+    "growth_mib_after_warmup": 0.0,
+    "max_rss_mib": 36.125,
+    "streaming_history_recovery": {
+      "terminal_rows": 20000,
+      "bytes": 41828890,
+      "rss_mib_before": 33.625,
+      "rss_mib_after": 36.125,
+      "elapsed_seconds": 11.464892061427236
+    },
+    "config": {
+      "maximum_quote_age_ms": 1000.0,
+      "maker_fee_rate": 0.0002,
+      "taker_fee_rate": 0.00055,
+      "maximum_active_trades": 256,
+      "maximum_quotes_per_symbol": 64,
+      "maximum_total_quotes": 256,
+      "quote_retention_seconds": 900.0,
+      "queue_capacity": 512,
+      "recent_terminal_capacity": 1024
+    },
+    "elapsed_seconds": 16.64487225189805,
+    "production_data_read": false,
+    "network_connections": 0
+  },
+  "semantic_proof": {
+    "baseline": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+    "modified_existing_files": {
+      "src/market_signal_assistant/qtr_micro_scalper/pipeline.py": {
+        "original_logic_ast_equal_after_removing_explicit_observer_additions": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/data/orderbook.py": {
+        "original_logic_ast_equal_after_removing_explicit_observer_additions": true
+      },
+      "src/market_signal_assistant/qtr_micro_scalper/live/orderbook_ws.py": {
+        "original_logic_ast_equal_after_removing_explicit_observer_additions": true
+      }
+    },
+    "all_other_original_source_files_unchanged": 96,
+    "source_checkout_head": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+    "source_checkout_status": "",
+    "production_semantic_diff": "NONE (optional observer, readonly L1 and status callback only)",
+    "qualification": "AST normalization removes only new observer import/args/fields/metrics/hooks and their empty wrappers, accessor, callback, and loop forwarding lifecycle results. Collector result assignment reverts to original ignored return. Original strategy statements compare equal.",
+    "default_disabled": true,
+    "dynamic_universe": "Observer protection intersected with existing Champion lifecycle; worker lag cannot expand subscriptions after Champion completion."
+  },
+  "historical_context": {
+    "source": "User-provided, not repriced or recomputed in this task",
+    "closed_trades": 1949,
+    "gross_r": 9.62,
+    "terminal_type": "TIME_EXIT",
+    "profitability_claim": false
+  },
+  "known_limitations": [
+    "Top-of-book one-unit research reference; no market impact, latency, hidden depth, queue priority or actual account fee proof.",
+    "No production forward sample started; actual quote coverage and executable profitability remain UNKNOWN.",
+    "Maker feasibility is not a fill or a realized maker PnL.",
+    "Champion partial TP1 quantities are not reproduced by the full one-unit terminal reference; explicit flag retained.",
+    "Quote receipt is checked against attribution observation time, not falsely equated to availability at lifecycle timestamp.",
+    "Caps/TTL/gaps/restart/disk failures can leave attributions unpriced or absent; missing data is never backfilled.",
+    "At-most-once durability does not guarantee every terminal is captured under overload or persistence failure.",
+    "Bootstrap is streaming but may take time in its independent worker. Disk index/journal grow; constant RAM is not constant disk.",
+    "Linux writer lock required for activation; disabled pipeline has no eager fcntl import dependency.",
+    "No hard real-time scheduler/GIL/filesystem SLA is claimed; decision hooks never wait for shadow I/O."
+  ],
+  "unresolved_blockers": [],
+  "safety": {
+    "production_source_checkout_unchanged": true,
+    "production_services_modified": false,
+    "production_data_or_env_changed": false,
+    "services_restarted": false,
+    "deployed": false,
+    "demo_enabled": false,
+    "live_enabled": false,
+    "new_market_network_connections": false,
+    "private_api_calls": false,
+    "orders_sent": false,
+    "telegram_changed": false,
+    "champion_journal_schema_changed": false,
+    "strategy_or_risk_semantics_changed": false,
+    "preregistration_changed": false,
+    "pushed": false,
+    "merged": false,
+    "only_synthetic_candidate_fixtures_used": true
+  }
+}
