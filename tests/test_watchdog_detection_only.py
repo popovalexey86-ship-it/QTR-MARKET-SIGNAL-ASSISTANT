@@ -118,8 +118,11 @@ def test_worker_passes_detection_mode_to_composition(
     assert requested == [True]
 
 
+@pytest.mark.parametrize("resume_reviewed_transient", [False, True])
 def test_supervisor_cli_pins_mode_and_passes_worker_flag(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    resume_reviewed_transient: bool,
 ) -> None:
     root = tmp_path / "pilot"
     journal = root / "events/events.jsonl"
@@ -147,14 +150,17 @@ def test_supervisor_cli_pins_mode_and_passes_worker_flag(
         child_factory: object,
         *,
         stop: object,
+        resume_reviewed_transient: bool,
     ) -> int:
         del stop
+        assert resume_reviewed_transient == requested_resume
         assert callable(child_factory)
         child_factory()
         return 0
 
     monkeypatch.setattr(observer.subprocess, "Popen", fake_popen)
     monkeypatch.setattr(observer, "supervise", fake_supervise)
+    requested_resume = resume_reviewed_transient
     assert observer.main(
         [
             "--data-root",
@@ -162,6 +168,7 @@ def test_supervisor_cli_pins_mode_and_passes_worker_flag(
             "--adapter-state-db",
             str(tmp_path / "delivery.sqlite3"),
             "--detection-only",
+            *(["--resume-reviewed-transient"] if requested_resume else []),
         ]
     ) == 0
     assert commands and commands[0][-1] == "--detection-only"

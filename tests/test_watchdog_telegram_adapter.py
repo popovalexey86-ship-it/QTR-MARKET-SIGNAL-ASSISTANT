@@ -107,6 +107,10 @@ def test_first_launch_skips_old_events_and_restart_keeps_cursor(tmp_path: Path) 
     assert adapter.db.execute(
         "SELECT enqueued_at FROM outbox WHERE event_id=?", (new_id,)
     ).fetchone() == (100.0,)
+    assert adapter.db.execute(
+        "SELECT send_attempt_at,api_acked_at FROM outbox WHERE event_id=?",
+        (new_id,),
+    ).fetchone() == (100.0, 100.0)
     adapter.close()
 
     restarted = _adapter(journal, db, sender, now=now)
@@ -153,6 +157,9 @@ def test_rate_limit_and_server_error_backoff_without_loss(tmp_path: Path) -> Non
         DeliveryError("SERVER_ERROR", retry_after=3),
     ]
     assert adapter.deliver_one() is False
+    assert adapter.db.execute(
+        "SELECT send_attempt_at,api_acked_at FROM outbox"
+    ).fetchone() == (100.0, None)
     now[0] = 104.0
     assert adapter.deliver_one() is False
     now[0] = 105.0
@@ -163,6 +170,9 @@ def test_rate_limit_and_server_error_backoff_without_loss(tmp_path: Path) -> Non
     assert adapter.db.execute(
         "SELECT attempts,status FROM outbox"
     ).fetchone() == (3, "SENT")
+    assert adapter.db.execute(
+        "SELECT send_attempt_at,api_acked_at FROM outbox"
+    ).fetchone() == (111.0, 111.0)
     adapter.close()
 
 

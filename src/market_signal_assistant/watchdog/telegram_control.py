@@ -331,6 +331,13 @@ class WatchdogControlPanel:
             "attempts INTEGER NOT NULL DEFAULT 0, "
             "next_attempt REAL NOT NULL DEFAULT 0, created_at REAL NOT NULL)"
         )
+        outbox_columns = {
+            row[1] for row in self.db.execute("PRAGMA table_info(panel_outbox)")
+        }
+        if "send_attempt_at" not in outbox_columns:
+            self.db.execute("ALTER TABLE panel_outbox ADD COLUMN send_attempt_at REAL")
+        if "api_acked_at" not in outbox_columns:
+            self.db.execute("ALTER TABLE panel_outbox ADD COLUMN api_acked_at REAL")
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS panel_rate("
             "user_id INTEGER PRIMARY KEY, last_at REAL NOT NULL, "
@@ -854,9 +861,10 @@ class WatchdogControlPanel:
             return False
         update_id, text, keyboard_json, attempts = row
         self.db.execute(
-            "UPDATE panel_outbox SET status='INFLIGHT',attempts=?,next_attempt=? "
+            "UPDATE panel_outbox SET status='INFLIGHT',attempts=?,next_attempt=?,"
+            "send_attempt_at=? "
             "WHERE update_id=?",
-            (attempts + 1, now + 60, update_id),
+            (attempts + 1, now + 60, now, update_id),
         )
         try:
             keyboard = tuple(
@@ -875,9 +883,10 @@ class WatchdogControlPanel:
         self.db.execute("BEGIN IMMEDIATE")
         try:
             self.db.execute(
-                "UPDATE panel_outbox SET status='SENT',text='',keyboard='' "
+                "UPDATE panel_outbox SET status='SENT',text='',keyboard='',"
+                "api_acked_at=? "
                 "WHERE update_id=?",
-                (update_id,),
+                (max(now, self.clock()), update_id),
             )
             self.db.execute(
                 "UPDATE cursor SET next_send=? WHERE id=1",

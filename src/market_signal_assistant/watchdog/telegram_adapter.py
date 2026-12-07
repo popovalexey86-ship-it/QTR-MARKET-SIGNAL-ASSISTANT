@@ -278,6 +278,10 @@ class WatchdogTelegramAdapter:
             self.db.execute(
                 "ALTER TABLE outbox ADD COLUMN enqueued_at REAL NOT NULL DEFAULT 0"
             )
+        if "send_attempt_at" not in columns:
+            self.db.execute("ALTER TABLE outbox ADD COLUMN send_attempt_at REAL")
+        if "api_acked_at" not in columns:
+            self.db.execute("ALTER TABLE outbox ADD COLUMN api_acked_at REAL")
         destination_hash = hashlib.sha256(chat_id.encode("utf-8")).hexdigest()
         existing_cursor = self.db.execute(
             "SELECT destination_hash FROM cursor WHERE id=1"
@@ -542,9 +546,10 @@ class WatchdogTelegramAdapter:
                 self.db.execute("COMMIT")
                 return False
             self.db.execute(
-                "UPDATE outbox SET status='INFLIGHT',attempts=?,next_attempt=? "
+                "UPDATE outbox SET status='INFLIGHT',attempts=?,next_attempt=?,"
+                "send_attempt_at=? "
                 "WHERE event_id=?",
-                (attempts + 1, now + 60, event_id),
+                (attempts + 1, now + 60, now, event_id),
             )
             self.db.execute(
                 "UPDATE cursor SET next_send=? WHERE id=1", (now + self.spacing,)
@@ -583,11 +588,20 @@ class WatchdogTelegramAdapter:
                 (now + delay,),
             )
             return False
-        self.db.execute(
-            "UPDATE outbox SET status='SENT',text=NULL,last_error=NULL "
-            "WHERE event_id=?",
-            (event_id,),
-        )
+        # A successful sendMessage response is an API acknowledgment, not a
+        # receipt/read confirmation. A crash before this commit remains an
+        # ambiguous at-least-once delivery attempt and may be retried.
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            self.db.execute(
+                "UPDATE outbox SET status='SENT',text=NULL,last_error=NULL,"
+                "api_acked_at=? WHERE event_id=?",
+                (max(now, self.clock()), event_id),
+            )
+            self.db.execute("COMMIT")
+        except Exception:
+            self.db.execute("ROLLBACK")
+            raise
         return True
 
     def run_once(self) -> tuple[int, bool]:

@@ -371,6 +371,9 @@ def test_authorization_callbacks_duplicates_cooldown_and_restart(
     assert panel.run_once() == (1, True)
     assert transport.callbacks == ["Принято"]
     assert "Наблюдатель: работает" in transport.sent[0]
+    assert panel.db.execute(
+        "SELECT send_attempt_at,api_acked_at FROM panel_outbox WHERE update_id=2"
+    ).fetchone() == (now[0], now[0])
     assert panel.run_once() == (0, False)
     now[0] += 3
     transport.updates.append(_message(3, "/scan"))

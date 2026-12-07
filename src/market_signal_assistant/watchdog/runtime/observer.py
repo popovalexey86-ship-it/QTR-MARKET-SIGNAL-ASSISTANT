@@ -54,6 +54,7 @@ MIN_START_MEMORY = 1024**3
 MIN_RUNNING_MEMORY = 512 * 1024**2
 MAX_OUTBOX = 1000
 MAX_OUTBOX_AGE = 3600.0
+ADAPTER_STARTUP_GRACE = 15.0
 
 
 class ObserverFailure(RuntimeError):
@@ -143,8 +144,10 @@ def adapter_state(
     verify_integrity: bool = False,
 ) -> AdapterState:
     _unit_state(unit, journal, state_db)
-    if not journal.is_file() or not state_db.is_file():
-        raise ObserverFailure("Telegram source or state missing", integrity=True)
+    if not journal.is_file():
+        raise ObserverFailure("Telegram source missing", integrity=True)
+    if not state_db.is_file():
+        raise ObserverFailure("Telegram state missing", integrity=True)
     try:
         with closing(
             sqlite3.connect(f"file:{state_db}?mode=ro", uri=True, timeout=10)
@@ -166,7 +169,12 @@ def adapter_state(
                 "FROM outbox WHERE status IN ('PENDING','INFLIGHT','BLOCKED')"
             ).fetchone()
     except (sqlite3.DatabaseError, OSError) as error:
-        raise ObserverFailure("Telegram SQLite unreadable", integrity=True) from error
+        # Preserve a safe diagnostic category without logging database paths,
+        # contents, Telegram credentials, or raw exception messages.
+        category = getattr(error, "sqlite_errorname", type(error).__name__)
+        raise ObserverFailure(
+            f"Telegram SQLite unreadable ({category})", integrity=True
+        ) from error
     stat = journal.stat()
     if (
         (row[0], row[1]) != (stat.st_dev, stat.st_ino)
@@ -192,6 +200,45 @@ def adapter_state(
     )
 
 
+def adapter_startup_state(
+    journal: Path,
+    state_db: Path,
+    unit: str,
+    *,
+    verify_integrity: bool = True,
+    deadline_seconds: float = ADAPTER_STARTUP_GRACE,
+    monotonic: Callable[[], float] = time.monotonic,
+    pause: Callable[[float], None] = time.sleep,
+) -> AdapterState:
+    """Wait briefly for a coordinated adapter restart to publish usable SQLite.
+
+    Only startup readiness is retried. Corruption, cursor conflicts, source
+    mismatch and an unhealthy running adapter still fail closed immediately.
+    """
+    deadline = monotonic() + deadline_seconds
+    while True:
+        try:
+            return adapter_state(
+                journal, state_db, unit, time.time(),
+                verify_integrity=verify_integrity,
+            )
+        except ObserverFailure as error:
+            sqlite_corruption = str(error).startswith(
+                ("Telegram SQLite unreadable (SQLITE_CORRUPT)",
+                 "Telegram SQLite unreadable (SQLITE_NOTADB)")
+            )
+            transient_startup = (
+                str(error) in {"Telegram adapter inactive", "Telegram state missing"}
+                or (
+                    str(error).startswith("Telegram SQLite unreadable (")
+                    and not sqlite_corruption
+                )
+            )
+            if not transient_startup or monotonic() >= deadline:
+                raise
+            pause(min(0.5, max(0.0, deadline - monotonic())))
+
+
 def check_adapter(value: AdapterState) -> None:
     if value.blocked:
         raise ObserverFailure("Telegram delivery blocked", integrity=False)
@@ -199,7 +246,9 @@ def check_adapter(value: AdapterState) -> None:
         raise ObserverFailure("Telegram outbox backlog exceeded", integrity=False)
 
 
-def load_checkpoint(path: Path, root: Path) -> dict[str, Any]:
+def load_checkpoint(
+    path: Path, root: Path, *, allow_reviewed_transient: bool = False
+) -> dict[str, Any]:
     if not path.exists():
         if any(
             (root / name).exists()
@@ -220,13 +269,33 @@ def load_checkpoint(path: Path, root: Path) -> dict[str, Any]:
         if (
             not isinstance(value, dict)
             or value.get("version") != 1
-            or value.get("status") not in {"starting", "running", "clean_stop"}
+            or value.get("status")
+            not in (
+                {"starting", "running", "clean_stop", "transient_failure"}
+                if allow_reviewed_transient
+                else {"starting", "running", "clean_stop"}
+            )
             or not isinstance(value.get("accumulated_seconds"), (int, float))
             or isinstance(value.get("accumulated_seconds"), bool)
             or not 0 <= float(value["accumulated_seconds"]) < float("inf")
         ):
             raise ValueError("invalid observer checkpoint")
-    except (OSError, ValueError, TypeError) as error:
+        if value["status"] == "transient_failure":
+            recorded_at = datetime.fromisoformat(value["checkpointed_at"])
+            child_pid = value["child_pid"]
+            if (
+                recorded_at.tzinfo is None
+                or recorded_at.utcoffset() is None
+                or not isinstance(value.get("reason"), str)
+                or not value["reason"]
+                or (
+                    child_pid is not None
+                    and (isinstance(child_pid, bool) or not isinstance(child_pid, int)
+                         or child_pid <= 0)
+                )
+            ):
+                raise ValueError("incomplete transient checkpoint")
+    except (OSError, ValueError, TypeError, KeyError) as error:
         raise ObserverFailure(
             "observer checkpoint corrupt or requires review", integrity=True
         ) from error
@@ -301,16 +370,18 @@ def supervise(
     probe_seconds: float = 5.0,
     liveness_seconds: float = 300.0,
     preflight: bool = True,
+    resume_reviewed_transient: bool = False,
 ) -> int:
     journal = root / "events" / "events.jsonl"
     checkpoint_path = root / "state" / "observer.json"
     with SingleInstanceLock(root / "state" / "observer.lock"):
-        checkpoint = load_checkpoint(checkpoint_path, root)
+        checkpoint = load_checkpoint(
+            checkpoint_path, root,
+            allow_reviewed_transient=resume_reviewed_transient,
+        )
         if preflight:
             check_capacity(capacity(root), starting=True)
-        adapter = adapter_state(
-            journal, state_db, unit, time.time(), verify_integrity=True
-        )
+        adapter = adapter_startup_state(journal, state_db, unit)
         check_adapter(adapter)
         if checkpoint["status"] == "new" and (
             adapter.cursor_offset or journal.stat().st_size
@@ -523,6 +594,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--api-calls-per-minute", type=int, default=60)
     parser.add_argument("--worker", action="store_true")
     parser.add_argument("--detection-only", action="store_true")
+    parser.add_argument("--resume-reviewed-transient", action="store_true")
     args = parser.parse_args(argv)
     if args.symbols_per_loop <= 0 or args.api_calls_per_minute <= 0:
         parser.error("polling and API limits must be positive")
@@ -548,16 +620,15 @@ def main(argv: list[str] | None = None) -> int:
     # Preflight before starting worker; the adapter must already pin byte zero.
     try:
         check_capacity(capacity(root), starting=True)
-        state = adapter_state(
-            root / "events/events.jsonl",
-            args.adapter_state_db,
-            args.adapter_unit,
-            time.time(),
-            verify_integrity=True,
+        state = adapter_startup_state(
+            root / "events/events.jsonl", args.adapter_state_db, args.adapter_unit
         )
         check_adapter(state)
         ensure_dataset_mode(root, detection_only=args.detection_only)
-        load_checkpoint(root / "state/observer.json", root)
+        load_checkpoint(
+            root / "state/observer.json", root,
+            allow_reviewed_transient=args.resume_reviewed_transient,
+        )
     except ObserverFailure as error:
         print(f"observer preflight blocked: {error}")
         return INTEGRITY_EXIT if error.integrity else TRANSIENT_EXIT
@@ -584,7 +655,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = supervise(
-            root, args.adapter_state_db, args.adapter_unit, start_worker, stop=stop
+            root, args.adapter_state_db, args.adapter_unit, start_worker,
+            stop=stop,
+            resume_reviewed_transient=args.resume_reviewed_transient,
         )
     except DuplicateInstanceError:
         print("observer blocked: another instance holds the lock")

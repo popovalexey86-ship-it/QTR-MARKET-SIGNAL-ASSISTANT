@@ -216,6 +216,47 @@ def test_missing_existing_and_corrupt_checkpoint_fail_closed(tmp_path: Path) -> 
         observer.load_checkpoint(path, root)
 
 
+def test_reviewed_transient_resume_requires_explicit_flag_and_complete_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _journal = _root(tmp_path)
+    _adapter(monkeypatch)
+    path = root / "state/observer.json"
+    observer.save_checkpoint(
+        path, seconds=17.5, status="transient_failure",
+        reason="market progress is stale", child_pid=123,
+    )
+    with pytest.raises(observer.ObserverFailure, match="requires review"):
+        observer.load_checkpoint(path, root)
+    assert observer.load_checkpoint(
+        path, root, allow_reviewed_transient=True
+    )["accumulated_seconds"] == 17.5
+    value = json.loads(path.read_text(encoding="utf-8"))
+    del value["checkpointed_at"]
+    path.write_text(json.dumps(value), encoding="utf-8")
+    with pytest.raises(observer.ObserverFailure, match="requires review"):
+        observer.load_checkpoint(path, root, allow_reviewed_transient=True)
+    observer.save_checkpoint(
+        path, seconds=17.5, status="transient_failure",
+        reason="market progress is stale", child_pid=123,
+    )
+    stop = Event()
+    stop.set()
+    assert observer.supervise(
+        root, tmp_path / "delivery.sqlite3", "adapter.service",
+        FakeChild, stop=stop, preflight=False,
+        resume_reviewed_transient=True,
+    ) == 0
+    assert _checkpoint(root)["status"] == "clean_stop"
+    assert _checkpoint(root)["accumulated_seconds"] == 17.5
+    observer.save_checkpoint(
+        path, seconds=17.5, status="integrity_failure",
+        reason="journal conflict", child_pid=123,
+    )
+    with pytest.raises(observer.ObserverFailure, match="requires review"):
+        observer.load_checkpoint(path, root, allow_reviewed_transient=True)
+
+
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
@@ -302,6 +343,87 @@ def test_adapter_unavailable_and_outbox_growth(
         observer.check_adapter(observer.AdapterState(1, 3601, 0, 0))
     with pytest.raises(observer.ObserverFailure, match="blocked"):
         observer.check_adapter(observer.AdapterState(1, 0, 1, 0))
+
+
+def test_coordinated_adapter_restart_waits_for_sqlite_readiness(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, journal = _root(tmp_path)
+    now = [0.0]
+    calls = 0
+
+    def adapter(*_args: object, **_kwargs: object) -> observer.AdapterState:
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise observer.ObserverFailure(
+                "Telegram SQLite unreadable (SQLITE_CANTOPEN)", integrity=True
+            )
+        return observer.AdapterState(0, 0, 0, 0)
+
+    monkeypatch.setattr(observer, "adapter_state", adapter)
+    result = observer.adapter_startup_state(
+        journal,
+        tmp_path / "delivery.sqlite3",
+        "adapter.service",
+        monotonic=lambda: now[0],
+        pause=lambda seconds: now.__setitem__(0, now[0] + seconds),
+    )
+    assert result.cursor_offset == 0
+    assert calls == 3
+    assert now[0] == 1.0
+    assert not (root / "state/observer.json").exists()
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Telegram SQLite integrity failure",
+        "Telegram SQLite unreadable (SQLITE_CORRUPT)",
+        "Telegram SQLite unreadable (SQLITE_NOTADB)",
+    ],
+)
+def test_adapter_startup_does_not_retry_integrity_or_permanent_sqlite_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    _root_path, journal = _root(tmp_path)
+    calls = 0
+
+    def adapter(*_args: object, **_kwargs: object) -> observer.AdapterState:
+        nonlocal calls
+        calls += 1
+        raise observer.ObserverFailure(reason, integrity=True)
+
+    monkeypatch.setattr(observer, "adapter_state", adapter)
+    with pytest.raises(observer.ObserverFailure, match="Telegram SQLite"):
+        observer.adapter_startup_state(
+            journal, tmp_path / "delivery.sqlite3", "adapter.service",
+            monotonic=lambda: 0.0,
+            pause=lambda _seconds: pytest.fail("corruption was retried"),
+        )
+    assert calls == 1
+
+
+def test_adapter_startup_readiness_has_bounded_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _root_path, journal = _root(tmp_path)
+    now = [0.0]
+
+    def unreadable(*_args: object, **_kwargs: object) -> observer.AdapterState:
+        raise observer.ObserverFailure(
+            "Telegram SQLite unreadable (SQLITE_CANTOPEN)", integrity=True
+        )
+
+    monkeypatch.setattr(observer, "adapter_state", unreadable)
+    with pytest.raises(observer.ObserverFailure, match="SQLite unreadable"):
+        observer.adapter_startup_state(
+            journal, tmp_path / "delivery.sqlite3", "adapter.service",
+            deadline_seconds=1.0,
+            monotonic=lambda: now[0],
+            pause=lambda seconds: now.__setitem__(0, now[0] + seconds),
+        )
+    assert now[0] == 1.0
 
 
 @pytest.mark.parametrize(
@@ -441,6 +563,7 @@ def test_legacy_adapter_schema_migrates_without_cursor_reset(tmp_path: Path) -> 
     )
     columns = {row[1] for row in adapter.db.execute("PRAGMA table_info(outbox)")}
     assert "enqueued_at" in columns
+    assert {"send_attempt_at", "api_acked_at"} <= columns
     assert adapter.db.execute("SELECT offset FROM cursor").fetchone() == (0,)
     assert adapter.db.execute("SELECT enqueued_at FROM outbox").fetchone() == (0.0,)
     adapter.close()

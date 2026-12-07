@@ -1,0 +1,17 @@
+[Unit]
+Description=Read-only QTR Watchdog Observer heartbeat check
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=qtr
+Group=qtr
+WorkingDirectory=__CHECKOUT__
+ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.heartbeat_probe --data-root __DATA_ROOT__ --observer-unit qtr-watchdog-unified-observer-v1.service
+Restart=no
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=__DATA_ROOT__
+RestrictAddressFamilies=AF_UNIX

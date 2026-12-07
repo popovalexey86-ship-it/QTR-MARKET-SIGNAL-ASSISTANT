@@ -1,0 +1,12 @@
+[Unit]
+Description=Check QTR Watchdog Observer process and market progress each minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Persistent=true
+Unit=qtr-watchdog-observer-heartbeat.service
+
+[Install]
+WantedBy=timers.target
