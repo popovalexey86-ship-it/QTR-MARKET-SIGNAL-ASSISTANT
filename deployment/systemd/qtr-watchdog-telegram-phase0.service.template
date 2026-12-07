@@ -1,0 +1,34 @@
+[Unit]
+Description=QTR Watchdog Unified Telegram Phase 0 reliability
+Wants=network-online.target
+After=network-online.target
+ConditionPathIsDirectory=__DATA_ROOT__
+ConditionPathExists=__DATA_ROOT__/events/events.jsonl
+StartLimitIntervalSec=15min
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=qtr
+Group=qtr
+WorkingDirectory=__CHECKOUT__
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__CHECKOUT__/src
+EnvironmentFile=/etc/qtr/watchdog-telegram-unified-v1.env
+ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.telegram --event-journal __DATA_ROOT__/events/events.jsonl --state-db __STATE_DB__ --panel-root __DATA_ROOT__ --alert-policy-v1 --display-timezone Europe/Moscow --poll-seconds 2 --minimum-spacing-seconds 1
+TimeoutStopSec=30s
+UMask=0077
+Restart=on-abnormal
+RestartSec=60s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadOnlyPaths=__DATA_ROOT__
+ReadWritePaths=__STATE_DIR__
+MemoryAccounting=yes
+
+[Install]
+WantedBy=multi-user.target

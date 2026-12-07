@@ -25,6 +25,9 @@ repair. It does not authorize deployment, service restarts, or a FAST pilot.
 - The 2026-12-07 read-only Telegram SQLite `quick_check` returned `ok` and its
   cursor/outbox tables were readable. This does not prove the database's
   condition at 06:46 on 2026-11-27.
+- The archived `auth.log.2.gz` query for `COMMAND=` during 06:45–06:47 UTC
+  returned no rows. The initiator of the coordinated STOP/START remains
+  unknown; a successful systemd stop alone does not identify an operator.
 
 ## Repair contract
 
@@ -48,20 +51,38 @@ repair. It does not authorize deployment, service restarts, or a FAST pilot.
   SQLite commit remains an ambiguous at-least-once delivery window, and the
   timestamp does not imply user receipt or reading.
 - A failed transient Observer checkpoint can be resumed only with the explicit
-  `--resume-reviewed-transient` operator flag, after reviewing the failure and
-  source evidence. Its timestamp, reason and child PID must be complete.
-  Integrity failures remain blocked even with that flag. This is a manual
-  recovery path, not an unattended restart policy.
+  `--resume-reviewed-transient` flag. Its timestamp, reason and child PID must
+  be complete. In the proposed bounded-restart unit this flag is an explicit
+  operator-approved policy for at most three retries per 15 minutes, separated
+  by 60 seconds. Every retry still validates the journal, checkpoint, adapter
+  cursor and runtime state. Integrity failures exit 78 and are never restarted.
+- If adapter startup remains unavailable after 15 seconds, the Observer exits
+  75 (transient); confirmed SQLite corruption, source mismatch or checkpoint
+  conflict exits 78. The Telegram unit restarts only after abnormal process
+  termination, not after its explicit fail-closed exit.
+- The independent heartbeat timer checks observation progress each minute and
+  persists only its own small notification state. It sends one outage notice
+  and one recovery notice through the existing Watchdog bot credentials; it
+  never consumes Telegram updates or changes source journals. API errors leave
+  an undelivered notice for retry. A crash after Telegram API acknowledgment
+  but before state commit can duplicate an operator notice.
 
 ## Current recovery and deployment gate
 
 The existing pilot units are disabled and `Restart=no`; a reboot or process
-failure does not recover automatically. `Restart=on-failure` must **not** be
-enabled on the old unit: it would also retry status 78 unless paired with
-`RestartPreventExitStatus=78`, and a transient checkpoint requires explicit
-review. The heartbeat timer needs an operator-owned alert destination and
-deployment review before it is enabled. No unit, secret or dataset was changed
-by this candidate.
+failure does not recover automatically. The proposed unit templates enable
+both Watchdog services on boot, add bounded restart and prevent retries after
+status 78. The heartbeat uses the existing Watchdog Telegram environment file;
+no token or chat ID is stored in this branch. A Telegram API outage also
+prevents operator notices until the API recovers, but monitor state preserves
+the incident for a later recovery notice. No unit, secret or production dataset
+was changed during development.
+
+This production-compatible branch starts from `66cb0ff72ba0de73d32ca38806d8272c9e858bde`
+and keeps V1 event schema. The original `5a78e5ef2ba2a7f656a5a0c8654d2d3f0204cc94`
+candidate inherited FAST/V2 event writing. Using that SHA on the existing
+dataset would make rollback to the old production code unsafe after the first
+V2 event. The narrow branch avoids that contract change.
 
 On 2026-12-07 around 04:04 UTC the Observer was running with fresh market
 progress, 73 eligible symbols, 70 baseline-ready symbols, and 2,851 events
@@ -73,8 +94,7 @@ therefore has an explicit historical observation gap. Current VPS headroom was
 about 6.0 GiB MemAvailable and 9.4 GiB disk free; this is a point-in-time
 measurement, not a long-term capacity guarantee.
 
-Review before deployment: exact STOP/START initiator from privileged auth
-logs, failure reason category on any future SQLite startup error, test results
-from an exact candidate checkout, and a controlled rollback that preserves
-the current data root and Telegram SQLite. Do not start FAST or change
-Scanner/Micro/Scalper as part of this Phase 0 repair.
+Review before deployment: the unknown STOP/START initiator, the failure reason
+category on any future SQLite startup error, exact-candidate Linux tests, and
+a controlled rollback that preserves the current data root and Telegram SQLite.
+Do not start FAST or change Scanner/Micro/Scalper as part of this repair.

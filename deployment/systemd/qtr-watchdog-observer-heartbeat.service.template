@@ -7,11 +7,18 @@ Type=oneshot
 User=qtr
 Group=qtr
 WorkingDirectory=__CHECKOUT__
-ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.heartbeat_probe --data-root __DATA_ROOT__ --observer-unit qtr-watchdog-unified-observer-v1.service
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONPATH=__CHECKOUT__/src
+EnvironmentFile=/etc/qtr/watchdog-telegram-unified-v1.env
+ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.heartbeat_monitor --data-root __DATA_ROOT__ --observer-unit qtr-watchdog-unified-observer-v1.service --state-dir __STATE_DIR__
 Restart=no
+UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=__DATA_ROOT__
-RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=__STATE_DIR__
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryAccounting=yes
+MemoryMax=128M

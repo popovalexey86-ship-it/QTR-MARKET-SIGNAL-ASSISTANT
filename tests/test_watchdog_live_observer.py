@@ -416,7 +416,7 @@ def test_adapter_startup_readiness_has_bounded_deadline(
         )
 
     monkeypatch.setattr(observer, "adapter_state", unreadable)
-    with pytest.raises(observer.ObserverFailure, match="SQLite unreadable"):
+    with pytest.raises(observer.ObserverFailure, match="SQLite unreadable") as caught:
         observer.adapter_startup_state(
             journal, tmp_path / "delivery.sqlite3", "adapter.service",
             deadline_seconds=1.0,
@@ -424,6 +424,7 @@ def test_adapter_startup_readiness_has_bounded_deadline(
             pause=lambda seconds: now.__setitem__(0, now[0] + seconds),
         )
     assert now[0] == 1.0
+    assert caught.value.integrity is False
 
 
 @pytest.mark.parametrize(

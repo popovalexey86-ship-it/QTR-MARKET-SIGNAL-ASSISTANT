@@ -1,0 +1,39 @@
+[Unit]
+Description=QTR Watchdog Unified Observer Phase 0 reliability
+Wants=network-online.target qtr-watchdog-telegram-unified-v1.service
+After=network-online.target qtr-watchdog-telegram-unified-v1.service
+ConditionPathIsDirectory=__DATA_ROOT__
+ConditionPathExists=__DATA_ROOT__/events/events.jsonl
+StartLimitIntervalSec=15min
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=qtr
+Group=qtr
+WorkingDirectory=__CHECKOUT__
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__CHECKOUT__/src
+ExecStart=__PYTHON__ -m market_signal_assistant.watchdog.runtime.observer --data-root __DATA_ROOT__ --adapter-state-db __STATE_DB__ --adapter-unit qtr-watchdog-telegram-unified-v1.service --symbols-per-loop 8 --api-calls-per-minute 60 --detection-only --resume-reviewed-transient
+TimeoutStopSec=120s
+KillSignal=SIGTERM
+KillMode=control-group
+SendSIGKILL=no
+UMask=0027
+Restart=on-failure
+RestartSec=60s
+RestartPreventExitStatus=78
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=__DATA_ROOT__
+MemoryAccounting=yes
+MemoryHigh=1G
+MemoryMax=1536M
+OOMPolicy=kill
+
+[Install]
+WantedBy=multi-user.target

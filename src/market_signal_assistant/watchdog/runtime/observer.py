@@ -234,8 +234,13 @@ def adapter_startup_state(
                     and not sqlite_corruption
                 )
             )
-            if not transient_startup or monotonic() >= deadline:
+            if not transient_startup:
                 raise
+            if monotonic() >= deadline:
+                raise ObserverFailure(
+                    f"Telegram adapter startup unavailable: {error}",
+                    integrity=False,
+                ) from error
             pause(min(0.5, max(0.0, deadline - monotonic())))
 
 
