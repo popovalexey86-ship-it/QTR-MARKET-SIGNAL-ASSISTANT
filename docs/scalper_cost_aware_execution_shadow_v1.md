@@ -305,28 +305,44 @@ at T+0.8. The latter frame keeps ask_known_at=T+0.9. ENTRY at T+0.85 is incomple
 with NULL net; ENTRY at T+0.95 can use valid evidence. Regressions cover both bid
 and ask, newly revealed deeper levels, eviction and book immutability.
 
-### P2: incomplete active-state reclamation
+### P2: terminal-evidence-only active-state reclamation (current fix)
 
-Root cause: a lost terminal marked state incomplete through the gap epoch, but
-only a subsequently received terminal removed the state. The worker now also
-checks gaps during idle polling and reclaims incomplete states with the existing
-quote retention horizon (default 900 seconds). Reclamation occurs after that
-monotonic retention since incompleteness (or creation for already-incomplete
-states), or when a command's observed timestamp is at least retention past
-max(known_at, entry_expires_at). It runs before new capacity admission and during
-idle polling. Repeated gaps do not renew an already-incomplete state's deadline.
-Quotes/floors are removed when its last symbol state goes away. Healthy states
-are not aged out. Reintroduced expired waiting plans cannot reactivate as fresh.
+The af92986509a9c8c924537f684ec608a7e9f64776 TTL fix was unsafe: a quote-only
+queue gap made a live OPEN state incomplete; retention/entry expiry then removed
+it without evidence that holding had ended. Entry expiry limits entry, not holding.
 
-No terminal record, price, outcome or dedup identity is invented by reclamation.
-A late actual terminal creates incomplete attribution and still uses the unchanged
-durable SQLite at-most-once check. The cap=1/queue=1 regression stalls the worker,
-fills the queue, actually drops a terminal, observes the gap and admits a new
-plan at T+1000 without rejection. The journal remains empty until a real terminal
-arrives; duplicate delivery then produces one incomplete row. A separate idle
-regression advances the monotonic clock past 900 seconds, with no new commands.
-These are bounded fail-closed data-loss rules, not synthetic terminal evidence.
-Worker scheduling and blocked storage can delay processing; Champion never waits.
+Current invariant: active state is removed only by a received actual terminal or
+an explicit terminal-known signal captured from an actual Champion lifecycle
+terminal whose observer queue offer failed. Neither telemetry gaps, monotonic TTL,
+observed wall-clock time nor entry_expires_at authorizes active-state reclamation.
+This deliberately also protects WAITING_ENTRY after expiry: a missed ENTRY could
+have opened it. A never-entered trade releases on actual EXPIRED evidence, including
+when that terminal queue command is lost. No Champion semantics are changed.
+
+Each admitted/pending observer identity shares a small evidence token between the
+single lifecycle producer and worker. Queue overflow sets its lost-terminal Event
+only for an actual terminal view. Worker reclaims on idle polls and before command
+processing/admission, without inventing terminal events or journal records.
+Pending pre-terminal commands carrying terminal-known or retired tokens cannot
+resurrect state. Normal delivered terminal attribution remains unchanged; a late
+actual terminal after reclamation is incomplete and uses existing durable dedup.
+
+The producer registry has a hard maximum of maximum_active_trades + queue_capacity
++ 1 (default 2305; hard config maximum 9217), including one in-flight command.
+Retired tokens are swept on the next lifecycle offer; tokens are never evicted to
+infer inactivity. Admission failures retire their tokens. Registry exhaustion
+raises an isolated RuntimeError rather than discarding live evidence. Registry
+scans are bounded and do no disk/network work or worker waits. This uses the
+existing single lifecycle producer contract; worker only sets token Events.
+
+Capacity release requires worker progress, as all observer processing does. If
+terminal truth never reaches the observer at all, state remains protected and can
+cause capacity rejection: there is no safe inference of inactivity from silence.
+No automatic reconciliation or worker restart is added.
+
+The containing atomic commit is this fix's SHA (resolve with git log -1 -- this
+file); its parent is af92986509a9c8c924537f684ec608a7e9f64776. A commit cannot
+contain its own hash; the final handoff report records the resolved new HEAD.
 
 ### P2: malformed recovery and worker health
 
@@ -344,7 +360,7 @@ acknowledge published metrics. Tests inject AttributeError at startup, in a task
 and on close, plus an unexpected return. Champion enabled/disabled/faulted result
 and journal equivalence now also covers an actually terminated worker.
 
-### Fix validation and resource evidence
+### Previous fix validation and resource evidence (historical af929865)
 
 - Focused: 63 passed (44 initial + 19 new parametrized cases).
 - Entire qtr_micro_scalper: 771 passed; full repository: 1,273 passed.
@@ -364,6 +380,30 @@ and journal equivalence now also covers an actually terminated worker.
 
 The runtime remains optional None by default. Offline regressions prove these
 cases; production quote coverage/profitability and a new independent review are
-not established. No unresolved reproduction remains in the three finding cases.
+not established. The active-state TTL claim above was superseded by the terminal-evidence fix.
 Detailed new facts, commands and full resource payload are under `fix_review`
 in reports/scalper_cost_aware_execution_shadow_v1.json.
+
+### Current blocking P2 validation
+
+- Focused: 70 passed; qtr_micro_scalper: 778 passed; full repository: 1280 passed.
+- Ruff check/format on both changed Python files: PASS. Strict mypy src plus audit
+  utility: PASS (102 files). Compileall src/tests/audit utility and diff check: PASS.
+- cap=1 actual quote-only overflow with PRICED OPEN remains protected at T+1000
+  and far past the former idle monotonic deadline; new ETH plan rejected. Healthy
+  long OPEN and both healthy/gapped WAITING_ENTRY remain protected too.
+- Actual dropped terminal releases OPEN or waiting capacity, including EXPIRED
+  after its entry window. No journal row until late actual terminal; duplicates
+  produce exactly one incomplete/null-net row. Pending activation cannot resurrect.
+- Evidence registry churn: 1000 capacity rejections with one protected OPEN gives
+  <=2 registry identities; 100 completed lifecycles gives <=1 after each terminal.
+- Existing P1 provenance, malformed recovery, worker health and enabled/disabled/
+  hook-faulted/dead-worker Champion equivalence regressions remain PASS.
+- Repeated offline resource proof: 100000 synthetic quote observations, <=64 retained
+  quotes, zero drops, 0.0 MiB growth after warmup, peak RSS 36.0 MiB. Streaming
+  recovery: 20000 rows / 43828890 bytes, RSS 33.625 -> 36.0 MiB. Fixture-specific.
+- Only observer runtime, its regression file, this document and the existing JSON
+  report change. Runtime remains None by default; no formula/PIT/Champion strategy,
+  universe/V3-H1, journal schema or worker observability change.
+- No production checkout write, deployment, restart, push, merge, configuration
+  change, feed connection, private API/order call or forward sample.

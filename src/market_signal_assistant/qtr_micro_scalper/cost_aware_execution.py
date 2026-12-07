@@ -10,7 +10,6 @@ import hashlib
 import math
 import queue
 import threading
-import time
 import weakref
 from collections import OrderedDict, deque
 from dataclasses import asdict, dataclass, field, replace
@@ -158,11 +157,21 @@ class CostAwareMetrics:
     last_warning: str | None = None
 
 
+@dataclass(slots=True)
+class _LifecycleEvidence:
+    # Shared signals only; the producer owns the bounded identity registry.
+    # A dropped terminal remains evidence even when its queue command is lost.
+    admitted: bool = False
+    lost_terminal: threading.Event = field(default_factory=threading.Event)
+    retired: threading.Event = field(default_factory=threading.Event)
+
+
 @dataclass(frozen=True, slots=True)
 class _TradeCommand:
     trade: ShadowTrade
     observed_at: datetime
     activation: bool
+    evidence: _LifecycleEvidence
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,7 +208,7 @@ class _State:
     maker_prints: int = 0
     maker_through_at: datetime | None = None
     observed_through: datetime | None = None
-    incomplete_since: float = field(default_factory=time.monotonic)
+    evidence: _LifecycleEvidence = field(default_factory=_LifecycleEvidence)
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +239,7 @@ class CostAwareExecutionShadowRuntime:
         self._failed = threading.Event()
         # Accepted-apply callback owned, independent of the lossy worker queue.
         self._provenance: OrderedDict[str, _BookProvenance] = OrderedDict()
+        self._lifecycle_evidence: dict[str, _LifecycleEvidence] = {}
         self._gap = 0
         self._front_errors = 0
         self._front_warning: str | None = None
@@ -248,17 +258,19 @@ class CostAwareExecutionShadowRuntime:
         )
         self._worker.start()
 
-    def _offer(self, value: object) -> None:
+    def _offer(self, value: object) -> bool:
         if self._closed or self._failed.is_set():
             raise RuntimeError("Cost-aware observer closed")
         try:
             self._queue.put_nowait((self._gap, value))
+            return True
         except queue.Full:
             self._gap += 1
             self._front_errors += 1
             self._front_warning = (
                 "Cost-aware queue full; evidence gap, Champion unaffected"
             )
+            return False
 
     @staticmethod
     def _check_trade_bounds(trade: ShadowTrade) -> None:
@@ -295,13 +307,45 @@ class CostAwareExecutionShadowRuntime:
         )
         return replace(trade, events=events)
 
-    def sync_trade(self, trade: ShadowTrade, *, observed_at: datetime) -> None:
+    def _offer_trade(
+        self, trade: ShadowTrade, observed_at: datetime, activation: bool
+    ) -> None:
         self._check_trade_bounds(trade)
-        self._offer(_TradeCommand(self._trade_view(trade), utc(observed_at), True))
+        observed = utc(observed_at)
+        if self._closed or self._failed.is_set():
+            raise RuntimeError("Cost-aware observer closed")
+        # Single pipeline producer, as for _gap/_provenance. Worker only sets
+        # token events, never mutates this dictionary. Sweep is strictly bounded.
+        for identity, retired_token in tuple(self._lifecycle_evidence.items()):
+            if retired_token.retired.is_set():
+                del self._lifecycle_evidence[identity]
+        token = self._lifecycle_evidence.get(trade.trade_id)
+        if token is None:
+            cap = self.config.maximum_active_trades + self.config.queue_capacity + 1
+            if len(self._lifecycle_evidence) >= cap:
+                raise RuntimeError("Cost-aware lifecycle evidence capacity")
+            token = _LifecycleEvidence()
+            self._lifecycle_evidence[trade.trade_id] = token
+        accepted = self._offer(
+            _TradeCommand(self._trade_view(trade), observed, activation, token)
+        )
+        if not accepted:
+            if trade.terminal:
+                # Explicit Champion terminal truth, independent of queue delivery.
+                # No price/event is reconstructed and no journal row is emitted.
+                token.lost_terminal.set()
+            # A dropped nonterminal may still share an admitted/pending token.
+            # Retire only tokens without any admitted command below.
+            if not token.admitted:
+                token.retired.set()
+        else:
+            token.admitted = True
+
+    def sync_trade(self, trade: ShadowTrade, *, observed_at: datetime) -> None:
+        self._offer_trade(trade, observed_at, True)
 
     def observe_lifecycle(self, trade: ShadowTrade, *, observed_at: datetime) -> None:
-        self._check_trade_bounds(trade)
-        self._offer(_TradeCommand(self._trade_view(trade), utc(observed_at), False))
+        self._offer_trade(trade, observed_at, False)
 
     def observe_public_trade(
         self, event: PublicTradeEvent, *, observed_at: datetime
@@ -474,23 +518,15 @@ class CostAwareExecutionShadowRuntime:
 
     def _invalidate(self) -> None:
         for state in self._active.values():
-            if not state.incomplete:
-                state.incomplete_since = time.monotonic()
             state.incomplete = True
 
-    def _reclaim(self, observed: datetime | None = None) -> None:
-        now = time.monotonic()
-        ttl = self.config.quote_retention_seconds
+    def _reclaim(self) -> None:
         for identity, state in tuple(self._active.items()):
-            if state.incomplete and (
-                now - state.incomplete_since >= ttl
-                or observed is not None
-                and (observed - max(state.known_at, state.expires_at)).total_seconds()
-                >= ttl
-            ):
-                # No terminal is inferred or appended. A late real terminal is
-                # still accepted as incomplete, with durable journal dedup.
+            if state.evidence.lost_terminal.is_set():
+                # Only actual terminal truth can release an undelivered terminal.
+                # Gaps/TTL/entry expiry never establish that a holding is inactive.
                 del self._active[identity]
+                state.evidence.retired.set()
                 if not any(s.symbol == state.symbol for s in self._active.values()):
                     self._quotes.pop(state.symbol, None)
                     self._floors.pop(state.symbol, None)
@@ -522,7 +558,7 @@ class CostAwareExecutionShadowRuntime:
                     self._quotes.clear()
                     self._floors.clear()
                     epoch = current
-                self._reclaim(getattr(command, "observed_at", None))
+                self._reclaim()
                 if isinstance(command, TopQuote):
                     self._book(command)
                 elif isinstance(command, _Print):
@@ -681,7 +717,13 @@ class CostAwareExecutionShadowRuntime:
 
     def _trade(self, item: _TradeCommand) -> None:
         trade, observed = item.trade, item.observed_at
+        if not trade.terminal and (
+            item.evidence.lost_terminal.is_set() or item.evidence.retired.is_set()
+        ):
+            item.evidence.retired.set()
+            return  # Queued pre-terminal views cannot resurrect a known terminal.
         if trade.trade_id in self._recent:
+            item.evidence.retired.set()
             if trade.terminal:
                 self._duplicates += 1
             return
@@ -691,6 +733,7 @@ class CostAwareExecutionShadowRuntime:
                 not trade.terminal
                 and len(self._active) >= self.config.maximum_active_trades
             ):
+                item.evidence.retired.set()
                 self._rejections += 1
                 self._warning = "Cost-aware active capacity; Champion unaffected"
                 return
@@ -712,6 +755,7 @@ class CostAwareExecutionShadowRuntime:
                 trade.entry_price,
                 known_sequence=self._command_sequence,
                 incomplete=not fresh,
+                evidence=item.evidence,
             )
             if not trade.terminal:
                 self._active[trade.trade_id] = state
@@ -757,6 +801,8 @@ class CostAwareExecutionShadowRuntime:
             else:
                 self._duplicates += 1
         finally:
+            state.evidence.retired.set()
+            item.evidence.retired.set()
             self._active.pop(trade.trade_id, None)
             if not any(s.symbol == trade.symbol for s in self._active.values()):
                 self._quotes.pop(trade.symbol, None)

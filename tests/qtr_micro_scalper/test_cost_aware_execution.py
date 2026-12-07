@@ -905,9 +905,11 @@ def test_missing_provenance_after_cache_eviction_fails_closed(tmp_path: Path) ->
         r.close()
 
 
+@pytest.mark.parametrize("stage", ["waiting", "open", "expired"])
 def test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    stage: str,
 ) -> None:
     r = CostAwareExecutionShadowRuntime(
         tmp_path / "cost.jsonl",
@@ -927,16 +929,41 @@ def test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup(
         r.sync_trade(p, observed_at=T)
         r._queue.join()
         r.flush()
+        if stage == "open":
+            book(r, 0.9)
+            r._queue.join()
+            r.observe_lifecycle(entered(p), observed_at=T + timedelta(seconds=1))
+            r._queue.join()
+            r.flush()
+            assert r._active[p.trade_id].entry_status == "PRICED"
         monkeypatch.setattr(r, "_book", paused)
         book(r, 0.5)
         assert blocked.wait(5)
         book(r, 0.6)  # Occupy the sole queue slot.
-        r.observe_lifecycle(closed(entered(p)), observed_at=T + timedelta(seconds=2))
+        terminal = closed(entered(p))
+        if stage == "expired":
+            at_expiry = p.entry_expires_at + timedelta(seconds=1)
+            terminal = replace(
+                p,
+                stage=ShadowTradeStage.EXPIRED,
+                closed_at=at_expiry,
+                events=(
+                    ShadowTradeEvent(
+                        ShadowTradeEventType.EXPIRED,
+                        at_expiry,
+                        None,
+                        0.0,
+                        0.0,
+                        "entry window expired",
+                    ),
+                ),
+            )
+        r.observe_lifecycle(terminal, observed_at=terminal.closed_at or T)
         assert r.metrics().dropped_commands == 1
         release.set()
         r._queue.join()
         r.flush()  # Explicitly observe the evidence gap.
-        assert r.metrics().active_trades == 1
+        assert r.metrics().active_trades == 0
         assert records(tmp_path / "cost.jsonl") == []
         at = T + timedelta(seconds=1000)
         new = replace(
@@ -951,7 +978,7 @@ def test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup(
         assert r.metrics().retained_quotes == 0
         assert records(tmp_path / "cost.jsonl") == []  # No fabricated terminal.
         for _ in range(2):
-            r.observe_lifecycle(closed(entered(p)), observed_at=at)
+            r.observe_lifecycle(terminal, observed_at=at)
             r._queue.join()
         r.flush()
         row = records(tmp_path / "cost.jsonl")
@@ -962,28 +989,137 @@ def test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup(
         r.close()
 
 
-def test_gap_reclamation_on_idle_monotonic_retention(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("open_trade", [False, True])
+@pytest.mark.parametrize("gap", [False, True])
+def test_live_state_protected_beyond_retention_and_entry_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, open_trade: bool, gap: bool
 ) -> None:
-    r = CostAwareExecutionShadowRuntime(tmp_path / "cost.jsonl", started_at=T)
+    r = CostAwareExecutionShadowRuntime(
+        tmp_path / "cost.jsonl",
+        CostAwareExecutionConfig(maximum_active_trades=1, queue_capacity=1),
+        started_at=T,
+    )
+    blocked, release = threading.Event(), threading.Event()
+    original = r._book
+
+    def paused(quote: Any) -> None:
+        blocked.set()
+        assert release.wait(5)
+        original(quote)
+
     try:
-        r.sync_trade(plan(), observed_at=T)
+        p = plan()
+        r.sync_trade(p, observed_at=T)
+        r._queue.join()
+        if open_trade:
+            book(r, 0.9)
+            r._queue.join()
+            r.observe_lifecycle(entered(p), observed_at=T + timedelta(seconds=1))
+            r._queue.join()
+            assert r._active[p.trade_id].entry_status == "PRICED"
+        if gap:
+            monkeypatch.setattr(r, "_book", paused)
+            book(r, 1.1)
+            assert blocked.wait(5)
+            book(r, 1.2)
+            book(r, 1.3)  # Only a quote is actually lost. No terminal exists.
+            assert r.metrics().dropped_commands == 1
+            release.set()
+            r._queue.join()
+            r.flush()
+            assert r._active[p.trade_id].incomplete
+        at = T + timedelta(seconds=1000)
+        r.sync_trade(
+            replace(
+                plan(identity="new", symbol="ETHUSDT"),
+                planned_at=at,
+                entry_expires_at=at + timedelta(seconds=60),
+            ),
+            observed_at=at,
+        )
+        r._queue.join()
         r.flush()
-        r._gap += 1  # Last command was lost, no subsequent market activity.
-        for _ in range(100):
-            if r._active["cost-1"].incomplete:
-                break
-            time.sleep(0.005)
-        state = r._active["cost-1"]
-        assert state.incomplete
-        monkeypatch.setattr(time, "monotonic", lambda: state.incomplete_since + 901)
-        for _ in range(100):
-            if r.metrics().active_trades == 0:
-                break
-            time.sleep(0.005)
-        assert r.metrics().active_trades == 0 and r.protected_symbols() == ()
+        # Also exercise idle polling far past the former monotonic TTL.
+        original_clock = time.monotonic
+        monkeypatch.setattr(time, "monotonic", lambda: original_clock() + 10000)
+        time.sleep(0.06)
+        assert set(r._active) == {p.trade_id}
+        assert r.metrics().capacity_rejections == 1
+        assert r.protected_symbols() == (p.symbol,)
         assert records(tmp_path / "cost.jsonl") == []
+    finally:
+        release.set()
+        r.close()
+
+
+def test_pending_activation_lost_terminal_cannot_resurrect(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = CostAwareExecutionShadowRuntime(
+        tmp_path / "cost.jsonl",
+        CostAwareExecutionConfig(queue_capacity=1),
+        started_at=T,
+    )
+    blocked, release = threading.Event(), threading.Event()
+    original = r._book
+
+    def paused(quote: Any) -> None:
+        blocked.set()
+        assert release.wait(5)
+        original(quote)
+
+    try:
+        monkeypatch.setattr(r, "_book", paused)
+        book(r, 0.1)
+        assert blocked.wait(5)
+        r.sync_trade(plan(), observed_at=T)
+        r.observe_lifecycle(
+            closed(entered(plan())), observed_at=T + timedelta(seconds=2)
+        )
+        assert r.metrics().dropped_commands == 1
+        release.set()
+        r._queue.join()
+        r.flush()
+        assert r.metrics().active_trades == 0
+        assert records(tmp_path / "cost.jsonl") == []
+    finally:
+        release.set()
+        r.close()
+
+
+def test_lifecycle_evidence_registry_bounded_under_rejected_and_completed_churn(
+    tmp_path: Path,
+) -> None:
+    r = CostAwareExecutionShadowRuntime(
+        tmp_path / "cost.jsonl",
+        CostAwareExecutionConfig(maximum_active_trades=1, queue_capacity=2),
+        started_at=T,
+    )
+    peak = 0
+    try:
+        r.sync_trade(entered(plan()), observed_at=T + timedelta(seconds=1))
+        r.flush()
+        for i in range(1000):
+            p = plan(identity=f"rejected-{i}")
+            r.sync_trade(p, observed_at=T)
+            r.flush()
+            peak = max(peak, len(r._lifecycle_evidence))
+            assert r.metrics().active_trades == 1
+        assert peak <= 2 and r.metrics().capacity_rejections == 1000
+        r.observe_lifecycle(
+            closed(entered(plan())), observed_at=T + timedelta(seconds=2)
+        )
+        r.flush()
+        for i in range(100):
+            p = plan(identity=f"completed-{i}")
+            r.sync_trade(p, observed_at=T)
+            r.flush()
+            r.observe_lifecycle(
+                closed(entered(p)), observed_at=T + timedelta(seconds=2)
+            )
+            r.flush()
+            assert r.metrics().active_trades == 0
+            assert len(r._lifecycle_evidence) <= 1
     finally:
         r.close()
 

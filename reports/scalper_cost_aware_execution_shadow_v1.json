@@ -489,7 +489,7 @@
     "merged": false,
     "only_synthetic_candidate_fixtures_used": true
   },
-  "initial_snapshot_notice": "Existing top-level implementation and validation facts describe 0170b4c/fa59e4e. Current scoped fix facts are under fix_review; containing commit identifies fix HEAD.",
+  "initial_snapshot_notice": "Top-level and fix_review are historical. Current remaining-blocker fix is blocking_p2_fix; fix SHA is the containing commit, resolved in the final handoff.",
   "fix_review": {
     "generated_at_utc": "2026-12-07T03:18:53.709737+00:00",
     "parent_commit": "fa59e4e61cbeb8fa7f0ae0e27827fb3da117a84b",
@@ -513,7 +513,8 @@
       "P2_ACTIVE_SLOT_LEAK": {
         "root_cause": "Gap marked incomplete but lost terminal was the only cleanup trigger.",
         "fix": "Worker reclaims only incomplete states on monotonic retention or observed time >=max(known_at, entry_expires_at)+retention, before admissions and idle polling; no synthesized journal rows.",
-        "proof": "Actual queue=1 overflow drops terminal; cap=1 admits a new plan at T+1000, journal empty before real terminal; duplicate late terminal yields one incomplete row. Idle monotonic retention also verified."
+        "proof": "Actual queue=1 overflow drops terminal; cap=1 admits a new plan at T+1000, journal empty before real terminal; duplicate late terminal yields one incomplete row. Idle monotonic retention also verified.",
+        "superseded_by": "blocking_p2_fix: TTL reclamation could delete live OPEN; previous proof did not cover quote-only loss."
       },
       "P2_MALFORMED_JSON_AND_WORKER_OBSERVABILITY": {
         "root_cause": "Non-object JSON caused AttributeError before expected recovery error handling; no outer thread health guard.",
@@ -719,5 +720,178 @@
       "scripts/audit/scalper_cost_aware_resource_proof.py": "a6fc5bf685aeaefa2e32a0e26b3c52755c2f287a298ae1dff8c14e9783f6111a",
       "docs/scalper_cost_aware_execution_shadow_v1.md": "f0e6da8b16edb51a0f789ff92b50a9073afd5335c265280e9bb8e4d814475c1f"
     }
+  },
+  "blocking_p2_fix": {
+    "generated_at_utc": "2026-12-07T03:40:43.656054+00:00",
+    "parent_commit": "af92986509a9c8c924537f684ec608a7e9f64776",
+    "fix_commit": "CONTAINING_COMMIT (git log -1 -- reports/scalper_cost_aware_execution_shadow_v1.json)",
+    "commit_policy": "One atomic fix commit. Resolved new HEAD in final handoff; no self-referential hash.",
+    "verdict": "READY_FOR_REVIEW",
+    "files_changed": [
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+      "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+      "docs/scalper_cost_aware_execution_shadow_v1.md",
+      "reports/scalper_cost_aware_execution_shadow_v1.json"
+    ],
+    "root_cause": "Queue gap incompleteness was mistaken for lifecycle inactivity; TTL and entry_expires_at could reclaim live holding.",
+    "reclaim_invariant": "Only actual terminal processing or explicit terminal-known evidence from an actual terminal rejected by the observer queue. No gap/TTL/wall-clock/entry-expiry inference, even for waiting state that may have missed ENTRY.",
+    "lost_terminal": "Bounded per-identity shared Event, set from terminal lifecycle truth only on failed queue offer; worker polls idle/before admission. Pending stale nonterminal views cannot resurrect retired/terminal-known tokens. No fabricated terminal journal.",
+    "pre_entry": "Retain until actual terminal/EXPIRED evidence. Entry window alone cannot prove no missed ENTRY; actual EXPIRED after window can release even if command dropped.",
+    "late_terminal": "Creates incomplete attribution after reclaim; unchanged recent cache and durable SQLite dedup retain at-most-once.",
+    "bounds": {
+      "registry": "<=maximum_active_trades+queue_capacity+1",
+      "default_registry_cap": 2305,
+      "hard_config_registry_cap": 9217,
+      "evicts_live_tokens": false,
+      "overflow": "isolated RuntimeError, fail closed",
+      "worker_scan": "O(maximum_active_trades)",
+      "producer_scan": "O(maximum_active_trades+queue_capacity)",
+      "churn_proof": "1000 rejected identities with protected OPEN: registry<=2; 100 completed: registry<=1 after terminal"
+    },
+    "regressions": [
+      "test_live_state_protected_beyond_retention_and_entry_window [OPEN/WAITING x healthy/quote-only gap: 4]",
+      "test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup [waiting/open/expired: 3]",
+      "test_pending_activation_lost_terminal_cannot_resurrect",
+      "test_lifecycle_evidence_registry_bounded_under_rejected_and_completed_churn",
+      "Existing provenance, malformed recovery, unexpected worker failure and Champion equivalence regressions PASS"
+    ],
+    "validation": {
+      "focused_passed": 70,
+      "scalper_passed": 778,
+      "full_repository_passed": 1280,
+      "ruff": "PASS: both changed Python files",
+      "format": "PASS: both changed Python files",
+      "mypy": "PASS: src plus resource proof, 102 files",
+      "compile": "PASS: src/tests/resource proof",
+      "diff_check": "PASS",
+      "existing_warning": "pytest-asyncio default fixture loop scope unset"
+    },
+    "resource": {
+      "pass": true,
+      "quote_observations": 100000,
+      "samples": [
+        {
+          "observations": 10000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 20000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 30000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 40000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 50000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 60000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 70000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 80000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 90000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 100000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        }
+      ],
+      "growth_mib_after_warmup": 0.0,
+      "max_rss_mib": 36.0,
+      "streaming_history_recovery": {
+        "terminal_rows": 20000,
+        "bytes": 43828890,
+        "rss_mib_before": 33.625,
+        "rss_mib_after": 36.0,
+        "elapsed_seconds": 15.405527222901583
+      },
+      "config": {
+        "maximum_quote_age_ms": 1000.0,
+        "maker_fee_rate": 0.0002,
+        "taker_fee_rate": 0.00055,
+        "maximum_active_trades": 256,
+        "maximum_quotes_per_symbol": 64,
+        "maximum_total_quotes": 256,
+        "quote_retention_seconds": 900.0,
+        "queue_capacity": 512,
+        "recent_terminal_capacity": 1024
+      },
+      "elapsed_seconds": 22.292832892388105,
+      "provenance_cache": {
+        "symbol_cap": 256,
+        "levels_per_symbol": 2,
+        "retains_book_ownership": false,
+        "eviction_policy": "Unknown until next snapshot; fail closed"
+      },
+      "production_data_read": false,
+      "network_connections": 0
+    },
+    "limitations": [
+      "If terminal truth never reaches the observer, retain state and reject capacity rather than infer inactivity.",
+      "Release requires worker scheduling/progress; blocked disk delays it.",
+      "Existing single lifecycle producer contract; no new multi-producer guarantee.",
+      "No independent re-review or production forward sample; fixture RSS is not a platform SLA."
+    ],
+    "safety": {
+      "production_checkout_written": false,
+      "deployed": false,
+      "restarted": false,
+      "pushed": false,
+      "merged": false,
+      "new_network_private_api_orders": false,
+      "formulas_pit_worker_observability_champion_semantics_changed": false,
+      "default_runtime": "None"
+    },
+    "file_sha256_excluding_report": {
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py": "bebc689550aa7b753ce6f4acb9bfa242856636f4156ea671b9e787fe6067f08c",
+      "tests/qtr_micro_scalper/test_cost_aware_execution.py": "aa9736f0e0d6f32ee42269618cc82aedc005d8a553da34cef8d47d98d4cfa62e",
+      "docs/scalper_cost_aware_execution_shadow_v1.md": "c2168cb78a2876ed547463b9e2b8c19b540ab5c37595672830f2562e00143fe2"
+    },
+    "unresolved_findings": []
   }
 }
