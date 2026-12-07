@@ -10,8 +10,10 @@ import hashlib
 import math
 import queue
 import threading
-from collections import deque
-from dataclasses import asdict, dataclass, replace
+import time
+import weakref
+from collections import OrderedDict, deque
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,7 @@ from market_signal_assistant.qtr_micro_scalper.cost_aware_journal import (
 )
 from market_signal_assistant.qtr_micro_scalper.data.models import (
     OrderBookEvent,
+    OrderBookEventType,
     PublicTradeEvent,
     TradeSide,
 )
@@ -107,6 +110,8 @@ class TopQuote:
     ask_qty: float | None
     valid: bool
     observation_sequence: int = 0
+    bid_known_at: datetime | None = None
+    ask_known_at: datetime | None = None
 
     def record(self, at: datetime) -> dict[str, Any]:
         mid = (
@@ -119,6 +124,12 @@ class TopQuote:
             "received_at": self.received_at.isoformat(),
             "observed_at": self.observed_at.isoformat(),
             "observation_sequence": self.observation_sequence,
+            "bid_known_at": self.bid_known_at.isoformat()
+            if self.bid_known_at
+            else None,
+            "ask_known_at": self.ask_known_at.isoformat()
+            if self.ask_known_at
+            else None,
             "update_id": self.update_id,
             "cross_sequence": self.cross_sequence,
             "source_event_type": self.source_event_type,
@@ -188,6 +199,16 @@ class _State:
     maker_prints: int = 0
     maker_through_at: datetime | None = None
     observed_through: datetime | None = None
+    incomplete_since: float = field(default_factory=time.monotonic)
+
+
+@dataclass(frozen=True, slots=True)
+class _BookProvenance:
+    # Constant space per retained symbol. The watermark also covers deletions
+    # and deeper levels newly revealed at L1; it is a conservative upper bound.
+    book: weakref.ReferenceType[OrderBookState]
+    quote: TopQuote
+    watermark: datetime
 
 
 class CostAwareExecutionShadowRuntime:
@@ -206,6 +227,9 @@ class CostAwareExecutionShadowRuntime:
         )
         self._stop = threading.Event()
         self._closed = False
+        self._failed = threading.Event()
+        # Accepted-apply callback owned, independent of the lossy worker queue.
+        self._provenance: OrderedDict[str, _BookProvenance] = OrderedDict()
         self._gap = 0
         self._front_errors = 0
         self._front_warning: str | None = None
@@ -225,7 +249,7 @@ class CostAwareExecutionShadowRuntime:
         self._worker.start()
 
     def _offer(self, value: object) -> None:
-        if self._closed:
+        if self._closed or self._failed.is_set():
             raise RuntimeError("Cost-aware observer closed")
         try:
             self._queue.put_nowait((self._gap, value))
@@ -320,8 +344,41 @@ class CostAwareExecutionShadowRuntime:
             and event.received_at <= at
             and event.exchange_at <= at
         )
+        previous = self._provenance.pop(event.symbol, None)
+        if previous is not None and previous.book() is not state:
+            previous = None
+        snapshot = event.event_type is OrderBookEventType.SNAPSHOT
+        watermark = max(
+            event.exchange_at,
+            previous.watermark if previous and not snapshot else event.exchange_at,
+        )
+
+        def known(is_bid: bool) -> datetime | None:
+            level = top.bid if is_bid else top.ask
+            if not valid or level is None:
+                return None
+            if snapshot:
+                return event.exchange_at
+            if previous is None:
+                return None  # Unknown inherited history until a full snapshot.
+            prior = previous.quote
+            prior_at = prior.bid_known_at if is_bid else prior.ask_known_at
+            prior_price = prior.bid if is_bid else prior.ask
+            if prior_at is None:
+                return None
+            updates = event.bids if is_bid else event.asks
+            if prior_price == level.price:
+                # Quantity changes are evidence too; never move them backwards.
+                return (
+                    max(prior_at, event.exchange_at)
+                    if any(update.price == level.price for update in updates)
+                    else prior_at
+                )
+            return watermark
+
+        bid_known_at, ask_known_at = known(True), known(False)
         self._offer(
-            TopQuote(
+            quote := TopQuote(
                 event.symbol,
                 event.exchange_at,
                 event.received_at,
@@ -334,8 +391,15 @@ class CostAwareExecutionShadowRuntime:
                 top.bid.quantity if valid and top.bid else None,
                 top.ask.quantity if valid and top.ask else None,
                 bool(valid),
+                bid_known_at=bid_known_at,
+                ask_known_at=ask_known_at,
             )
         )
+        self._provenance[event.symbol] = _BookProvenance(
+            weakref.ref(state), quote, watermark
+        )
+        while len(self._provenance) > self.config.maximum_active_trades:
+            self._provenance.popitem(last=False)
 
     def metrics(self) -> CostAwareMetrics:
         return replace(
@@ -343,7 +407,11 @@ class CostAwareExecutionShadowRuntime:
             errors=self._snapshot.errors + self._front_errors,
             dropped_commands=self._gap,
             queue_depth=self._queue.qsize(),
-            last_warning=self._front_warning or self._snapshot.last_warning,
+            last_warning=(
+                self._snapshot.last_warning
+                if self._failed.is_set()
+                else self._front_warning or self._snapshot.last_warning
+            ),
         )
 
     def protected_symbols(self) -> tuple[str, ...]:
@@ -351,6 +419,8 @@ class CostAwareExecutionShadowRuntime:
 
     def flush(self, timeout: float = 5.0) -> None:
         """Explicit testing/shutdown barrier; never invoked by a decision hook."""
+        if self._failed.is_set():
+            raise RuntimeError("Cost-aware worker failed")
         done = threading.Event()
         try:
             self._queue.put_nowait((self._gap, done))
@@ -382,6 +452,51 @@ class CostAwareExecutionShadowRuntime:
 
     def _run(self) -> None:
         try:
+            self._run_worker()
+            if not self._stop.is_set():
+                raise RuntimeError("Unexpected cost-aware worker return")
+        except BaseException as exc:
+            # Last-resort thread boundary: failures must never disappear silently.
+            self._failed.set()
+            self._errors += 1
+            self._warning = f"Cost-aware worker failed: {type(exc).__name__}: {exc}"[
+                :240
+            ]
+        finally:
+            try:
+                if self._journal is not None:
+                    self._journal.close()
+            except BaseException as exc:
+                self._failed.set()
+                self._errors += 1
+                self._warning = f"Cost-aware worker close failed: {exc}"[:240]
+            self._publish()
+
+    def _invalidate(self) -> None:
+        for state in self._active.values():
+            if not state.incomplete:
+                state.incomplete_since = time.monotonic()
+            state.incomplete = True
+
+    def _reclaim(self, observed: datetime | None = None) -> None:
+        now = time.monotonic()
+        ttl = self.config.quote_retention_seconds
+        for identity, state in tuple(self._active.items()):
+            if state.incomplete and (
+                now - state.incomplete_since >= ttl
+                or observed is not None
+                and (observed - max(state.known_at, state.expires_at)).total_seconds()
+                >= ttl
+            ):
+                # No terminal is inferred or appended. A late real terminal is
+                # still accepted as incomplete, with durable journal dedup.
+                del self._active[identity]
+                if not any(s.symbol == state.symbol for s in self._active.values()):
+                    self._quotes.pop(state.symbol, None)
+                    self._floors.pop(state.symbol, None)
+
+    def _run_worker(self) -> None:
+        try:
             self._journal = CostAwareJournal(self._path, self.config.identity)
         except (OSError, RuntimeError, ValueError) as exc:
             self._errors += 1
@@ -392,18 +507,23 @@ class CostAwareExecutionShadowRuntime:
             try:
                 current, command = self._queue.get(timeout=0.02)
             except queue.Empty:
+                if epoch != self._gap:
+                    self._invalidate()
+                    self._quotes.clear()
+                    self._floors.clear()
+                    epoch = self._gap
+                self._reclaim()
+                self._publish()
                 continue
             try:
                 self._command_sequence += 1
                 if current != epoch:
-                    for state in self._active.values():
-                        state.incomplete = True
+                    self._invalidate()
                     self._quotes.clear()
                     self._floors.clear()
                     epoch = current
-                if isinstance(command, threading.Event):
-                    command.set()
-                elif isinstance(command, TopQuote):
+                self._reclaim(getattr(command, "observed_at", None))
+                if isinstance(command, TopQuote):
                     self._book(command)
                 elif isinstance(command, _Print):
                     self._print(command)
@@ -412,13 +532,12 @@ class CostAwareExecutionShadowRuntime:
             except (OSError, RuntimeError, ValueError) as exc:
                 self._errors += 1
                 self._warning = str(exc)[:240]
-                for state in self._active.values():
-                    state.incomplete = True
+                self._invalidate()
             finally:
                 self._publish()
                 self._queue.task_done()
-        if self._journal is not None:
-            self._journal.close()
+                if isinstance(command, threading.Event):
+                    command.set()
 
     def _book(self, quote: TopQuote) -> None:
         quote = replace(quote, observation_sequence=self._command_sequence)
@@ -549,6 +668,12 @@ class CostAwareExecutionShadowRuntime:
         if not quote.valid:
             return "DATA_INCOMPLETE", None
         if (
+            quote.bid_known_at is None
+            or quote.ask_known_at is None
+            or max(quote.bid_known_at, quote.ask_known_at) > at
+        ):
+            return "DATA_INCOMPLETE", None
+        if (
             at - quote.exchange_at
         ).total_seconds() * 1000 > self.config.maximum_quote_age_ms:
             return "UNPRICED_STALE_QUOTE", quote.record(at)
@@ -574,6 +699,7 @@ class CostAwareExecutionShadowRuntime:
                 and trade.stage is ShadowTradeStage.WAITING_ENTRY
                 and trade.planned_at >= self.started_at
                 and observed >= trade.planned_at
+                and observed <= trade.entry_expires_at
             )
             state = _State(
                 trade.trade_id,

@@ -92,7 +92,9 @@ def main() -> None:
                     runtime.flush()
                     metrics = runtime.metrics()
                     assert (
-                        metrics.retained_quotes <= 64 and metrics.dropped_commands == 0
+                        metrics.retained_quotes <= 64
+                        and metrics.dropped_commands == 0
+                        and len(runtime._provenance) <= config.maximum_active_trades
                     )
                     samples.append(
                         {
@@ -100,6 +102,7 @@ def main() -> None:
                             "rss_mib": rss(),
                             "retained_quotes": metrics.retained_quotes,
                             "queue_depth": metrics.queue_depth,
+                            "provenance_symbols": len(runtime._provenance),
                         }
                     )
             at = t + timedelta(seconds=100)
@@ -166,6 +169,12 @@ def main() -> None:
         "streaming_history_recovery": recovery,
         "config": asdict(config),
         "elapsed_seconds": time.monotonic() - start,
+        "provenance_cache": {
+            "symbol_cap": config.maximum_active_trades,
+            "levels_per_symbol": 2,
+            "retains_book_ownership": False,
+            "eviction_policy": "Unknown until next snapshot; fail closed",
+        },
         "production_data_read": False,
         "network_connections": 0,
     }

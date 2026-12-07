@@ -1,6 +1,7 @@
 # Cost-Aware Execution Shadow V1
 
-Acceptance: READY FOR REVIEW, isolated candidate only (2026-12-06 UTC).
+Initial acceptance snapshot: READY FOR REVIEW, isolated candidate only (2026-12-06 UTC).
+Current three-finding fix validation is recorded in the appended fix review below.
 Baseline source `/opt/qtr/scalper-shadow`, branch
 `deploy/scalper-shadow-bounded-memory-oom-e149`, clean HEAD
 `e10b347269808c8f2fa9c3816a8e8ad3f8701199` inspected before changes.
@@ -224,7 +225,7 @@ availability must not introduce a blocking dependency on Champion.
 
 ## Validation
 
-Final focused tests: 44 passed. Scalper regression: 752 passed. Full repository:
+Initial implementation validation (before independent review): focused tests: 44 passed. Scalper regression: 752 passed. Full repository:
 1,254 passed. Changed-file Ruff/format PASS; strict mypy src + audit utility PASS
 (102 files); compileall PASS. Test counts overlap, not additive.
 
@@ -271,3 +272,98 @@ No implementation blocker remains. Real forward execution coverage and executabl
 profitability are UNKNOWN because no production collector/sample was launched.
 This feature cannot trade. Any deployment, account fee calibration, actual sizing,
 latency/impact or maker-queue model requires separate scope and authorization.
+
+
+## Three-finding fix review (2026-12-07 UTC)
+
+Parent: `fa59e4e61cbeb8fa7f0ae0e27827fb3da117a84b`. Scope is only the
+independent review P1 and two P2 findings. This section supersedes the initial
+validation for these paths; the earlier report fields retain historical facts.
+No V3-H1 preregistration, Champion book, pipeline, collector, scoring, lifecycle,
+risk, holding, fees, taker or maker formulas were changed in this fix.
+
+### P1: inherited-level time provenance
+
+Root cause: a reconstructed L1 inherited prices/quantities from prior accepted
+deltas but received only the newest event timestamp, which can move backwards.
+Telemetry now captures `bid_known_at` and `ask_known_at` at accepted apply, before
+the lossy worker queue. Unchanged best levels retain their time; an explicit
+quantity update cannot lower that time. A changed best level uses the maximum
+exchange timestamp of all accepted updates since the snapshot. This conservative
+upper bound covers a deeper level becoming best and deletion of better levels,
+without retaining another full book. A snapshot provides complete new evidence.
+The cache holds at most `maximum_active_trades` symbols, two L1 values and one
+watermark each, with weak book identity references. A changed book identity,
+evicted provenance or unknown inherited history fails closed until a snapshot.
+
+After selecting the newest eligible frame, pricing additionally requires both
+provenance timestamps known and `max(bid_known_at, ask_known_at) <= lifecycle T`.
+A violation produces DATA_INCOMPLETE, not an older-quote fallback. Existing
+receipt, observation, ingest sequence, quote freshness and coverage checks stay.
+In the review case, ask=105 first appears at T+0.9 and survives the deep delta
+at T+0.8. The latter frame keeps ask_known_at=T+0.9. ENTRY at T+0.85 is incomplete
+with NULL net; ENTRY at T+0.95 can use valid evidence. Regressions cover both bid
+and ask, newly revealed deeper levels, eviction and book immutability.
+
+### P2: incomplete active-state reclamation
+
+Root cause: a lost terminal marked state incomplete through the gap epoch, but
+only a subsequently received terminal removed the state. The worker now also
+checks gaps during idle polling and reclaims incomplete states with the existing
+quote retention horizon (default 900 seconds). Reclamation occurs after that
+monotonic retention since incompleteness (or creation for already-incomplete
+states), or when a command's observed timestamp is at least retention past
+max(known_at, entry_expires_at). It runs before new capacity admission and during
+idle polling. Repeated gaps do not renew an already-incomplete state's deadline.
+Quotes/floors are removed when its last symbol state goes away. Healthy states
+are not aged out. Reintroduced expired waiting plans cannot reactivate as fresh.
+
+No terminal record, price, outcome or dedup identity is invented by reclamation.
+A late actual terminal creates incomplete attribution and still uses the unchanged
+durable SQLite at-most-once check. The cap=1/queue=1 regression stalls the worker,
+fills the queue, actually drops a terminal, observes the gap and admits a new
+plan at T+1000 without rejection. The journal remains empty until a real terminal
+arrives; duplicate delivery then produces one incomplete row. A separate idle
+regression advances the monotonic clock past 900 seconds, with no new commands.
+These are bounded fail-closed data-loss rules, not synthetic terminal evidence.
+Worker scheduling and blocked storage can delay processing; Champion never waits.
+
+### P2: malformed recovery and worker health
+
+Root cause: decoded JSON was assumed to be a dict, so [] raised AttributeError
+outside the expected exception handler. Recovery checks object type before .get;
+non-object/malformed rows fail closed through the existing unavailable-journal
+policy. No line is skipped, repaired, truncated or appended to a corrupt journal.
+Regressions cover [], null, number, string, boolean and malformed JSON.
+
+An outer worker boundary observes unexpected startup/task/close exceptions and
+unexpected early return, increments errors and publishes a warning with the cause.
+Failed workers reject subsequent offers with RuntimeError, handled by the existing
+pipeline failure isolation. Flush detects a failed worker; successful barriers
+acknowledge published metrics. Tests inject AttributeError at startup, in a task
+and on close, plus an unexpected return. Champion enabled/disabled/faulted result
+and journal equivalence now also covers an actually terminated worker.
+
+### Fix validation and resource evidence
+
+- Focused: 63 passed (44 initial + 19 new parametrized cases).
+- Entire qtr_micro_scalper: 771 passed; full repository: 1,273 passed.
+- Changed Python files Ruff and format: PASS. Strict mypy src plus audit utility:
+  PASS, 102 files. Compileall src/tests/audit utility and git diff --check: PASS.
+- Resource proof: 100,000 accepted synthetic books, <=64 retained quotes,
+  provenance cache=1 <=256, zero drops; peak RSS 36.0 MiB, post-warmup growth
+  0.0 MiB. Streaming 20,000 rows from 43,828,890 bytes: RSS 33.625 ->36.0 MiB.
+- Existing caps, queue size, 16,384-byte row bound, SQLite cache and disk dedup
+  remain unchanged. Two additive provenance fields increase the measured fixture
+  by 100 bytes per row. Journal/index disk growth remains unbounded by design.
+  Provenance eviction can conservatively reduce coverage until the next snapshot.
+- All tracked source outside the two telemetry/journal modules is byte-identical
+  to the fix parent. Production checkout is clean on e10b347269808c8f2fa9c3816a8e8ad3f8701199
+  by read-only verification. No service/config/data write, production deployment,
+  restart, network feed, private API, push or merge was performed.
+
+The runtime remains optional None by default. Offline regressions prove these
+cases; production quote coverage/profitability and a new independent review are
+not established. No unresolved reproduction remains in the three finding cases.
+Detailed new facts, commands and full resource payload are under `fix_review`
+in reports/scalper_cost_aware_execution_shadow_v1.json.

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import socket
+import threading
+import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -768,5 +770,283 @@ def test_startup_error_is_visible_without_market_activity(
             r.metrics().last_warning or ""
         )
         assert r.metrics().active_trades == 0 and r.metrics().records_written == 0
+    finally:
+        r.close()
+
+
+@pytest.mark.parametrize("side", ["bid", "ask"])
+@pytest.mark.parametrize("entry_seconds", [0.85, 0.95])
+def test_inherited_level_keeps_future_provenance(
+    runtime: CostAwareExecutionShadowRuntime,
+    tmp_path: Path,
+    side: str,
+    entry_seconds: float,
+) -> None:
+    p = plan()
+    runtime.sync_trade(p, observed_at=T)
+    state = OrderBookState(p.symbol)
+    events = [
+        OrderBookEvent(
+            p.symbol,
+            OrderBookEventType.SNAPSHOT,
+            T,
+            T,
+            1,
+            (OrderBookLevel(100.0, 10.0),),
+            (OrderBookLevel(106.0, 10.0),),
+        ),
+        OrderBookEvent(
+            p.symbol,
+            OrderBookEventType.DELTA,
+            T + timedelta(seconds=0.9),
+            T + timedelta(seconds=0.9),
+            2,
+            (OrderBookLevel(101.0, 10.0),) if side == "bid" else (),
+            (OrderBookLevel(105.0, 10.0),) if side == "ask" else (),
+        ),
+        OrderBookEvent(
+            p.symbol,
+            OrderBookEventType.DELTA,
+            T + timedelta(seconds=0.8),
+            T + timedelta(seconds=0.95),
+            3,
+            (OrderBookLevel(90.0, 10.0),),
+            (OrderBookLevel(110.0, 10.0),),
+        ),
+    ]
+    for event in events:
+        state.process(event)
+        before = state.top_of_book(), state.levels()
+        runtime.observe_book(event, state, observed_at=event.received_at)
+        assert (state.top_of_book(), state.levels()) == before
+    runtime.flush()
+    inherited = runtime._quotes[p.symbol][-1]
+    assert inherited.exchange_at == T + timedelta(seconds=0.8)
+    assert getattr(inherited, f"{side}_known_at") == T + timedelta(seconds=0.9)
+    opened = entered(p, entry_seconds)
+    runtime.observe_lifecycle(opened, observed_at=T + timedelta(seconds=1.1))
+    book(runtime, 1.9)
+    runtime.observe_lifecycle(closed(opened), observed_at=T + timedelta(seconds=2.1))
+    runtime.flush()
+    row = records(tmp_path / "cost.jsonl")[0]
+    if entry_seconds < 0.9:
+        assert row["entry_pricing_status"] == "DATA_INCOMPLETE"
+        assert row["entry_quote"] is None and row["net_r_taker_taker"] is None
+    else:
+        assert row["entry_pricing_status"] == "PRICED"
+        assert (
+            row["entry_quote"][f"{side}_known_at"]
+            == (T + timedelta(seconds=0.9)).isoformat()
+        )
+
+
+def test_newly_revealed_deep_level_uses_book_watermark(
+    runtime: CostAwareExecutionShadowRuntime,
+) -> None:
+    p = plan()
+    runtime.sync_trade(p, observed_at=T)
+    state = OrderBookState(p.symbol)
+    for identity, seconds, asks in [
+        (1, 0.0, (OrderBookLevel(101.0, 10.0),)),
+        (2, 0.9, (OrderBookLevel(105.0, 10.0),)),
+        (3, 0.8, (OrderBookLevel(101.0, 0.0),)),
+    ]:
+        event = OrderBookEvent(
+            p.symbol,
+            OrderBookEventType.SNAPSHOT if identity == 1 else OrderBookEventType.DELTA,
+            T + timedelta(seconds=seconds),
+            T + timedelta(seconds=identity),
+            identity,
+            (OrderBookLevel(100.0, 10.0),) if identity == 1 else (),
+            asks,
+        )
+        state.process(event)
+        runtime.observe_book(event, state, observed_at=event.received_at)
+    runtime.flush()
+    quote = runtime._quotes[p.symbol][-1]
+    assert quote.ask == 105.0 and quote.ask_known_at == T + timedelta(seconds=0.9)
+
+
+def test_missing_provenance_after_cache_eviction_fails_closed(tmp_path: Path) -> None:
+    r = CostAwareExecutionShadowRuntime(
+        tmp_path / "cost.jsonl",
+        CostAwareExecutionConfig(maximum_active_trades=1),
+        started_at=T,
+    )
+    try:
+        r.sync_trade(plan(), observed_at=T)
+        event = book(r, 0.5)
+        state = OrderBookState(event.symbol)
+        state.process(event)
+        r.observe_book(event, state, observed_at=event.received_at)
+        for i in range(10):
+            book(r, 0.6, symbol=f"OTHER{i}")
+        assert len(r._provenance) == 1
+        delta = replace(
+            event,
+            event_type=OrderBookEventType.DELTA,
+            exchange_at=T + timedelta(seconds=0.8),
+            received_at=T + timedelta(seconds=0.8),
+            update_id=event.update_id + 1,
+            bids=(),
+            asks=(),
+        )
+        state.process(delta)
+        r.observe_book(delta, state, observed_at=delta.received_at)
+        r.observe_lifecycle(
+            closed(entered(plan())), observed_at=T + timedelta(seconds=2)
+        )
+        r.flush()
+        assert (
+            records(tmp_path / "cost.jsonl")[0]["entry_pricing_status"]
+            == "DATA_INCOMPLETE"
+        )
+    finally:
+        r.close()
+
+
+def test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    r = CostAwareExecutionShadowRuntime(
+        tmp_path / "cost.jsonl",
+        CostAwareExecutionConfig(maximum_active_trades=1, queue_capacity=1),
+        started_at=T,
+    )
+    blocked, release = threading.Event(), threading.Event()
+    original = r._book
+
+    def paused(quote: Any) -> None:
+        blocked.set()
+        assert release.wait(5)
+        original(quote)
+
+    try:
+        p = plan()
+        r.sync_trade(p, observed_at=T)
+        r._queue.join()
+        r.flush()
+        monkeypatch.setattr(r, "_book", paused)
+        book(r, 0.5)
+        assert blocked.wait(5)
+        book(r, 0.6)  # Occupy the sole queue slot.
+        r.observe_lifecycle(closed(entered(p)), observed_at=T + timedelta(seconds=2))
+        assert r.metrics().dropped_commands == 1
+        release.set()
+        r._queue.join()
+        r.flush()  # Explicitly observe the evidence gap.
+        assert r.metrics().active_trades == 1
+        assert records(tmp_path / "cost.jsonl") == []
+        at = T + timedelta(seconds=1000)
+        new = replace(
+            plan(identity="new"),
+            planned_at=at,
+            entry_expires_at=at + timedelta(seconds=60),
+        )
+        r.sync_trade(new, observed_at=at)
+        r._queue.join()
+        r.flush()
+        assert set(r._active) == {"new"} and r.metrics().capacity_rejections == 0
+        assert r.metrics().retained_quotes == 0
+        assert records(tmp_path / "cost.jsonl") == []  # No fabricated terminal.
+        for _ in range(2):
+            r.observe_lifecycle(closed(entered(p)), observed_at=at)
+            r._queue.join()
+        r.flush()
+        row = records(tmp_path / "cost.jsonl")
+        assert len(row) == 1 and row[0]["pricing_status"] == "DATA_INCOMPLETE"
+        assert row[0]["net_r_taker_taker"] is None
+    finally:
+        release.set()
+        r.close()
+
+
+def test_gap_reclamation_on_idle_monotonic_retention(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    r = CostAwareExecutionShadowRuntime(tmp_path / "cost.jsonl", started_at=T)
+    try:
+        r.sync_trade(plan(), observed_at=T)
+        r.flush()
+        r._gap += 1  # Last command was lost, no subsequent market activity.
+        for _ in range(100):
+            if r._active["cost-1"].incomplete:
+                break
+            time.sleep(0.005)
+        state = r._active["cost-1"]
+        assert state.incomplete
+        monkeypatch.setattr(time, "monotonic", lambda: state.incomplete_since + 901)
+        for _ in range(100):
+            if r.metrics().active_trades == 0:
+                break
+            time.sleep(0.005)
+        assert r.metrics().active_trades == 0 and r.protected_symbols() == ()
+        assert records(tmp_path / "cost.jsonl") == []
+    finally:
+        r.close()
+
+
+@pytest.mark.parametrize(
+    "raw", [b"[]\n", b"null\n", b"1\n", b'"text"\n', b"true\n", b"{bad}\n"]
+)
+def test_non_object_and_malformed_recovery_rows_fail_closed(
+    tmp_path: Path, raw: bytes
+) -> None:
+    path = tmp_path / "cost.jsonl"
+    path.write_bytes(raw)
+    with pytest.raises(OSError):
+        CostAwareJournal(path, CostAwareExecutionConfig().identity)
+    r = CostAwareExecutionShadowRuntime(path, started_at=T)
+    try:
+        r.flush()
+        assert r._worker.is_alive() and r.metrics().errors == 1
+        assert r.metrics().last_warning
+        r.observe_lifecycle(
+            closed(entered(plan())), observed_at=T + timedelta(seconds=3)
+        )
+        r.flush()
+        assert r.metrics().records_written == 0 and path.read_bytes() == raw
+    finally:
+        r.close()
+
+
+@pytest.mark.parametrize("where", ["startup", "task", "close", "return"])
+def test_unexpected_worker_failure_is_observable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    where: str,
+) -> None:
+    def failure(*args: Any, **kwargs: Any) -> Any:
+        raise AttributeError("injected unexpected failure")
+
+    if where == "startup":
+        monkeypatch.setattr(CostAwareJournal, "__init__", failure)
+    elif where == "task":
+        monkeypatch.setattr(CostAwareExecutionShadowRuntime, "_trade", failure)
+    elif where == "close":
+        original = CostAwareJournal.close
+
+        def close_failure(self: CostAwareJournal) -> None:
+            original(self)
+            failure()
+
+        monkeypatch.setattr(CostAwareJournal, "close", close_failure)
+    else:
+        monkeypatch.setattr(
+            CostAwareExecutionShadowRuntime, "_run_worker", lambda self: None
+        )
+    r = CostAwareExecutionShadowRuntime(tmp_path / "cost.jsonl", started_at=T)
+    try:
+        if where == "task":
+            r.sync_trade(plan(), observed_at=T)
+        if where == "close":
+            r.close()
+        r._worker.join(5)
+        assert not r._worker.is_alive()
+        assert r.metrics().errors == 1 and "failed" in (r.metrics().last_warning or "")
+        with pytest.raises(RuntimeError):
+            r.sync_trade(plan(), observed_at=T)
     finally:
         r.close()

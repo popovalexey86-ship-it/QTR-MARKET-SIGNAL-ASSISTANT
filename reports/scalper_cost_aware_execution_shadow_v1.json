@@ -488,5 +488,236 @@
     "pushed": false,
     "merged": false,
     "only_synthetic_candidate_fixtures_used": true
+  },
+  "initial_snapshot_notice": "Existing top-level implementation and validation facts describe 0170b4c/fa59e4e. Current scoped fix facts are under fix_review; containing commit identifies fix HEAD.",
+  "fix_review": {
+    "generated_at_utc": "2026-12-07T03:18:53.709737+00:00",
+    "parent_commit": "fa59e4e61cbeb8fa7f0ae0e27827fb3da117a84b",
+    "verdict": "READY_FOR_REVIEW",
+    "commit_policy": "One atomic fix commit contains code, regressions, proof utility, docs and this report. HEAD is the containing commit; no self-referential SHA claim.",
+    "files_changed": [
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py",
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py",
+      "tests/qtr_micro_scalper/test_cost_aware_execution.py",
+      "tests/qtr_micro_scalper/test_cost_aware_pipeline.py",
+      "scripts/audit/scalper_cost_aware_resource_proof.py",
+      "docs/scalper_cost_aware_execution_shadow_v1.md",
+      "reports/scalper_cost_aware_execution_shadow_v1.json"
+    ],
+    "findings": {
+      "P1_FUTURE_BOOK_LEVEL_LEAKAGE": {
+        "root_cause": "Reconstructed inherited L1 was stamped only with a potentially older delta exchange timestamp.",
+        "fix": "Accepted-apply per-L1 provenance plus conservative book high watermark for changed/deeply revealed best; unknown or future selected provenance fails DATA_INCOMPLETE without fallback.",
+        "proof": "Both bid/ask: inherited known_at=0.9 after deep delta exchange_at=0.8; ENTRY=0.85 incomplete/null; ENTRY=0.95 priced. Champion book immutable."
+      },
+      "P2_ACTIVE_SLOT_LEAK": {
+        "root_cause": "Gap marked incomplete but lost terminal was the only cleanup trigger.",
+        "fix": "Worker reclaims only incomplete states on monotonic retention or observed time >=max(known_at, entry_expires_at)+retention, before admissions and idle polling; no synthesized journal rows.",
+        "proof": "Actual queue=1 overflow drops terminal; cap=1 admits a new plan at T+1000, journal empty before real terminal; duplicate late terminal yields one incomplete row. Idle monotonic retention also verified."
+      },
+      "P2_MALFORMED_JSON_AND_WORKER_OBSERVABILITY": {
+        "root_cause": "Non-object JSON caused AttributeError before expected recovery error handling; no outer thread health guard.",
+        "fix": "Type validation before .get; fail-closed unavailable-journal recovery; outer startup/task/shutdown/early-return health publication and failed-offer rejection.",
+        "proof": "[], null, number, string, boolean and invalid JSON preserve raw bytes/no writes; injected startup/task/close/return failures each publish errors=1 and warning. Actual dead worker preserves Champion results/journal."
+      }
+    },
+    "new_regression_cases": 19,
+    "regression_tests_added": [
+      "test_inherited_level_keeps_future_provenance (bid/ask x .85/.95)",
+      "test_newly_revealed_deep_level_uses_book_watermark",
+      "test_missing_provenance_after_cache_eviction_fails_closed",
+      "test_lost_terminal_reclaimed_at_cap_one_and_late_terminal_dedup",
+      "test_gap_reclamation_on_idle_monotonic_retention",
+      "test_non_object_and_malformed_recovery_rows_fail_closed (6 cases)",
+      "test_unexpected_worker_failure_is_observable (4 cases)",
+      "test_pipeline_champion_equivalence_enabled_disabled_and_failures (new worker case)"
+    ],
+    "validation": {
+      "focused": {
+        "passed": 63,
+        "command": ".venv/bin/python -m pytest -q tests/qtr_micro_scalper/test_cost_aware_execution.py tests/qtr_micro_scalper/test_cost_aware_pipeline.py"
+      },
+      "scalper": {
+        "passed": 771,
+        "command": ".venv/bin/python -m pytest -q tests/qtr_micro_scalper"
+      },
+      "full_repository": {
+        "passed": 1273,
+        "command": ".venv/bin/python -m pytest -q"
+      },
+      "ruff": {
+        "result": "PASS",
+        "scope": "5 changed Python files",
+        "command": ".venv/bin/ruff check <changed Python files>"
+      },
+      "format": {
+        "result": "PASS",
+        "command": ".venv/bin/ruff format --check <changed Python files>"
+      },
+      "mypy": {
+        "result": "PASS",
+        "files": 102,
+        "command": ".venv/bin/mypy src scripts/audit/scalper_cost_aware_resource_proof.py"
+      },
+      "compile": {
+        "result": "PASS",
+        "command": ".venv/bin/python -m compileall -q src tests scripts/audit/scalper_cost_aware_resource_proof.py"
+      },
+      "diff_check": "PASS",
+      "disabled_runtime_equivalence": "PASS: Champion results and journal bytes match; normal, hook errors and actual dead worker",
+      "failure_isolation": "PASS",
+      "existing_pytest_warning": "asyncio_default_fixture_loop_scope unset; tests passed; not changed in this scope"
+    },
+    "resource": {
+      "pass": true,
+      "quote_observations": 100000,
+      "samples": [
+        {
+          "observations": 10000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 20000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 30000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 40000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 50000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 60000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 70000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 80000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 90000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        },
+        {
+          "observations": 100000,
+          "rss_mib": 33.625,
+          "retained_quotes": 64,
+          "queue_depth": 0,
+          "provenance_symbols": 1
+        }
+      ],
+      "growth_mib_after_warmup": 0.0,
+      "max_rss_mib": 36.0,
+      "streaming_history_recovery": {
+        "terminal_rows": 20000,
+        "bytes": 43828890,
+        "rss_mib_before": 33.625,
+        "rss_mib_after": 36.0,
+        "elapsed_seconds": 13.999999288469553
+      },
+      "config": {
+        "maximum_quote_age_ms": 1000.0,
+        "maker_fee_rate": 0.0002,
+        "taker_fee_rate": 0.00055,
+        "maximum_active_trades": 256,
+        "maximum_quotes_per_symbol": 64,
+        "maximum_total_quotes": 256,
+        "quote_retention_seconds": 900.0,
+        "queue_capacity": 512,
+        "recent_terminal_capacity": 1024
+      },
+      "elapsed_seconds": 21.496639635413885,
+      "provenance_cache": {
+        "symbol_cap": 256,
+        "levels_per_symbol": 2,
+        "retains_book_ownership": false,
+        "eviction_policy": "Unknown until next snapshot; fail closed"
+      },
+      "production_data_read": false,
+      "network_connections": 0
+    },
+    "resource_command": "PYTHONPATH=src .venv/bin/python scripts/audit/scalper_cost_aware_resource_proof.py",
+    "boundedness": {
+      "provenance_symbols": "<=maximum_active_trades (256 default / 1024 hard config cap)",
+      "per_symbol": "One previous L1 quote, two known_at timestamps, one watermark, weak book identity; no owned book/depth history",
+      "existing_bounds_unchanged": true,
+      "reclamation": "O(maximum_active_trades) resident state; bounded scans worker-only; no terminal write",
+      "row_bytes_limit": 16384,
+      "disk_growth": "Append-only JSONL and SQLite remain unbounded on disk; fixture row size +100 bytes"
+    },
+    "scope_verification": {
+      "unchanged_tracked_source_files_against_parent": 99,
+      "unchanged_source_files_byte_equal": true,
+      "production_read_only_head": "e10b347269808c8f2fa9c3816a8e8ad3f8701199",
+      "production_read_only_status": "",
+      "preregistration_modified": false,
+      "champion_orderbook_semantics_changed": false,
+      "fees_taker_maker_semantics_changed": false
+    },
+    "safety": {
+      "production_checkout_written": false,
+      "deployed": false,
+      "restarted": false,
+      "pushed": false,
+      "merged": false,
+      "new_market_connections": false,
+      "private_api_calls": false,
+      "config_env_changed": false,
+      "scoring_entry_exit_risk_holding_telegram_changed": false
+    },
+    "unresolved_findings": [],
+    "limitations": [
+      "Conservative provenance watermark/eviction may reduce quote coverage; no coverage claim.",
+      "Reclamation deliberately drops incomplete telemetry state; late actual terminals remain incomplete. No terminal delivery guarantee.",
+      "Retention bound requires worker scheduling/progress; blocked disk can delay cleanup without blocking Champion.",
+      "Dead workers are observable and reject offers; automatic restart/recovery is not added.",
+      "Resource fixture uses reduced quote caps; RSS result is workload-specific, not a platform SLA.",
+      "No production forward sample or independent re-review has run; profitability remains UNKNOWN."
+    ],
+    "file_sha256_excluding_report": {
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_execution.py": "7333914ba5e4dbe3405517e68c09e9e9ed466da3129ed5bcd46b6334815958cf",
+      "src/market_signal_assistant/qtr_micro_scalper/cost_aware_journal.py": "86a53f0908ad42118a619ebcf56155ecdd8494811a25b2a83ae88601d0a05c3b",
+      "tests/qtr_micro_scalper/test_cost_aware_execution.py": "da9ea760f61b97f5681d8f96c397fd2db4563ab52cf1dc563955683203ab52d8",
+      "tests/qtr_micro_scalper/test_cost_aware_pipeline.py": "0578ad75b6f9cec519aa7c6fed0bbf5880de30a8ba4be2d89d4d461b2c6b9807",
+      "scripts/audit/scalper_cost_aware_resource_proof.py": "a6fc5bf685aeaefa2e32a0e26b3c52755c2f287a298ae1dff8c14e9783f6111a",
+      "docs/scalper_cost_aware_execution_shadow_v1.md": "f0e6da8b16edb51a0f789ff92b50a9073afd5335c265280e9bb8e4d814475c1f"
+    }
   }
 }

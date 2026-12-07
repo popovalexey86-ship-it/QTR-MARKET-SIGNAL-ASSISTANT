@@ -125,6 +125,10 @@ class CostAwareJournal:
                 if len(raw) > MAX_RECORD_BYTES or not raw.endswith(b"\n"):
                     raise ValueError("Cost-aware journal torn/oversized; no repair")
                 value = json.loads(raw)
+                if not isinstance(value, dict):
+                    raise ValueError(
+                        "Cost-aware journal row must be an object; no repair"
+                    )
                 if (
                     value.get("schema_version") != 1
                     or value.get("experiment") != "COST_AWARE_EXECUTION_SHADOW_V1"

@@ -50,13 +50,13 @@ def pipeline(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", [False, True])
+@pytest.mark.parametrize("failure", ["none", "hooks", "worker"])
 async def test_pipeline_champion_equivalence_enabled_disabled_and_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
     cost = CostAwareExecutionShadowRuntime(tmp_path / "cost.jsonl", started_at=NOW)
     try:
-        if failure:
+        if failure == "hooks":
 
             def failed(*args: Any, **kwargs: Any) -> None:
                 raise OSError("forced shadow-only failure")
@@ -68,6 +68,15 @@ async def test_pipeline_champion_equivalence_enabled_disabled_and_failures(
                 "sync_trade",
             ]:
                 monkeypatch.setattr(cost, method, failed)
+        if failure == "worker":
+
+            def failed_task(*args: Any, **kwargs: Any) -> None:
+                raise AttributeError("injected worker task failure")
+
+            monkeypatch.setattr(cost, "_trade", failed_task)
+            cost.sync_trade(plan(), observed_at=NOW)
+            cost._worker.join(5)
+            assert not cost._worker.is_alive() and cost.metrics().errors == 1
         off, off_path = pipeline(tmp_path / "off")
         on, on_path = pipeline(tmp_path / "on", cost)
         left = await ready_result(off)
@@ -86,7 +95,7 @@ async def test_pipeline_champion_equivalence_enabled_disabled_and_failures(
             and a.journal_updates == b.journal_updates
         )
         assert a.errors == b.errors
-        if failure:
+        if failure != "none":
             assert b.cost_aware_errors > 0 and b.cost_aware_warning
     finally:
         cost.close()
