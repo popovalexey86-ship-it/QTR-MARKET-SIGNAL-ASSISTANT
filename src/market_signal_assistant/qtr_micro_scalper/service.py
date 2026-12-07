@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Protocol
 
 from market_signal_assistant.qtr_micro_scalper.control_models import RuntimeDetails
+from market_signal_assistant.qtr_micro_scalper.cost_aware_execution import (
+    DEFAULT_COST_AWARE_JOURNAL_PATH,
+    CostAwareExecutionShadowRuntime,
+)
 from market_signal_assistant.qtr_micro_scalper.decision_journal import (
     DEFAULT_DECISION_JOURNAL_PATH,
     ShadowDecisionJournal,
@@ -353,6 +357,17 @@ def build_shadow_service_from_environment(
     """Build the safe systemd runtime; construction itself remains offline."""
 
     settings = QtrScalperV2LiveSettings.from_environment()
+    cost_flag = os.getenv("QTR_SCALPER_V2_COST_AWARE_ENABLED", "false").strip().lower()
+    if cost_flag not in {"true", "1", "yes", "on", "false", "0", "no", "off"}:
+        raise ValueError("Invalid QTR_SCALPER_V2_COST_AWARE_ENABLED boolean.")
+    cost_enabled = cost_flag in {"true", "1", "yes", "on"}
+    if cost_enabled and (
+        not settings.enabled
+        or not settings.shadow_mode
+        or os.getenv("QTR_SCALPER_V2_LIVE_ENABLED", "false").strip().lower()
+        not in {"false", "0", "no", "off"}
+    ):
+        raise ValueError("Cost-aware telemetry requires enabled shadow-only runtime.")
     dynamic_settings = DynamicTargetSettings.from_environment()
     experiment_settings = HoldingExperimentConfig.from_environment()
     micro_profit_settings = MicroProfitExperimentConfig.from_environment()
@@ -429,19 +444,39 @@ def build_shadow_service_from_environment(
             ProtectedRunnerJournal(protected_runner_path),
             protected_runner_settings,
         )
-    pipeline = LiveShadowPipeline.with_live_collectors(
-        symbols=symbols,
-        price_context_provider=price_context,
-        target_provider=price_context.target,
-        orchestrator=orchestrator,
-        dynamic_target_manager=dynamic_manager,
-        holding_experiment=holding_experiment,
-        micro_profit_experiment=micro_profit_experiment,
-        protected_runner=protected_runner,
+    # Create last: existing configuration/recovery precedes worker startup.
+    cost_aware = (
+        CostAwareExecutionShadowRuntime(
+            Path(
+                os.getenv(
+                    "QTR_SCALPER_V2_COST_AWARE_JOURNAL_PATH",
+                    str(DEFAULT_COST_AWARE_JOURNAL_PATH),
+                )
+            )
+        )
+        if cost_enabled
+        else None
     )
+    try:
+        pipeline = LiveShadowPipeline.with_live_collectors(
+            symbols=symbols,
+            price_context_provider=price_context,
+            target_provider=price_context.target,
+            orchestrator=orchestrator,
+            dynamic_target_manager=dynamic_manager,
+            holding_experiment=holding_experiment,
+            micro_profit_experiment=micro_profit_experiment,
+            protected_runner=protected_runner,
+            cost_aware_execution=cost_aware,
+        )
+    except BaseException:
+        if cost_aware is not None:
+            cost_aware.close()
+        raise
     return ShadowService(
         pipeline, resolved_journal, settings, legacy_quarantine=legacy_quarantine
     )
+
 
 async def serve(service: ShadowService) -> int:
     shutdown = asyncio.Event()

@@ -290,6 +290,21 @@ def format_cli_report(
         "🔎 Подробное наблюдение:",
         observation.summary.text,
     ]
+    cost = service_metrics.pipeline
+    if cost.cost_aware_enabled:
+        lines.extend(
+            (
+                "",
+                "Cost-Aware Shadow telemetry:",
+                f"active={cost.cost_aware_active_trades} "
+                f"quotes={cost.cost_aware_retained_quotes} "
+                f"queue={cost.cost_aware_queue_depth} "
+                f"drops={cost.cost_aware_dropped_commands} "
+                f"errors={cost.cost_aware_errors}",
+            )
+        )
+        if cost.cost_aware_warning:
+            lines.append(cost.cost_aware_warning)
     if health.last_error:
         lines.extend(("", "⚠️ Последняя ошибка:", health.last_error))
     return "\n".join(lines)

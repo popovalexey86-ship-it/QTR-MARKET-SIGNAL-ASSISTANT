@@ -203,6 +203,7 @@ class LiveShadowPipelineMetrics:
     protected_runner_capacity_rejections: int = 0
     protected_runner_errors: int = 0
     protected_runner_warning: str | None = None
+    cost_aware_enabled: bool = False
     cost_aware_active_trades: int = 0
     cost_aware_retained_quotes: int = 0
     cost_aware_queue_depth: int = 0
@@ -809,6 +810,7 @@ class LiveShadowPipeline:
             protected_runner_capacity_rejections=(
                 protected_runner.capacity_rejections if protected_runner else 0
             ),
+            cost_aware_enabled=self._cost_aware_execution is not None,
             cost_aware_active_trades=cost.active_trades if cost else 0,
             cost_aware_retained_quotes=cost.retained_quotes if cost else 0,
             cost_aware_queue_depth=cost.queue_depth if cost else 0,
