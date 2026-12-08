@@ -39,13 +39,13 @@ systemctl restart "$unit"
 systemctl show "$unit" -p ActiveState -p SubState -p MainPID -p NRestarts -p ExecMainStatus
 capture=$(mktemp /tmp/qtr-cost-aware-activation-journal.XXXXXX)
 chmod 0640 "$capture"
-chown qtr:qtr "$capture"
 for attempt in $(seq 1 12); do
     journalctl -u "$unit" --since "$started" --no-pager -o cat |
         grep -E 'Cost-Aware|Cost-aware|active=.*quotes=|worker failed|Наблюдение заблокировано|Не удалось запустить' > "$capture" || true
     if grep -q 'active=.*quotes=' "$capture"; then break; fi
     sleep 10
 done
+chown qtr:qtr "$capture"
 cat "$capture"
 printf 'Filtered activation journal: %s\n' "$capture"
 systemctl show "$unit" -p ActiveState -p SubState -p MainPID -p NRestarts -p ExecMainStatus

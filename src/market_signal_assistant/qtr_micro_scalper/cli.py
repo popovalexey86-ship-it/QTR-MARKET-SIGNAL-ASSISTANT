@@ -298,6 +298,7 @@ def format_cli_report(
                 "Cost-Aware Shadow telemetry:",
                 f"active={cost.cost_aware_active_trades} "
                 f"quotes={cost.cost_aware_retained_quotes} "
+                f"records={cost.cost_aware_records_written} "
                 f"queue={cost.cost_aware_queue_depth} "
                 f"drops={cost.cost_aware_dropped_commands} "
                 f"errors={cost.cost_aware_errors}",
