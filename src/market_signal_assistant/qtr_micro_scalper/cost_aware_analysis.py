@@ -60,6 +60,8 @@ class Analyzer:
         if version not in (0, 1):
             raise ValueError("unsupported analyzer state; use a new state file")
         self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS fee_inputs (
+                id TEXT PRIMARY KEY, entry TEXT, exit TEXT, risk TEXT);
             CREATE TABLE IF NOT EXISTS sources (
                 kind TEXT PRIMARY KEY, path TEXT, device INTEGER, inode INTEGER,
                 offset INTEGER, head TEXT, tail TEXT, malformed INTEGER,
@@ -269,6 +271,14 @@ class Analyzer:
         self.db.execute(
             "INSERT INTO costs VALUES (" + ",".join("?" for _ in values) + ")", values
         )
+        basis = [
+            v.get(k) for k in ("taker_entry_price", "taker_exit_price", "risk_per_unit")
+        ]
+        if eligible and all(number(x) and x > 0 for x in basis):
+            self.db.execute(
+                "INSERT INTO fee_inputs VALUES (?,?,?,?)",
+                (identity, *(str(x) for x in basis)),
+            )
         return ""
 
     def _counts(self, expression: str, where: str = "1") -> dict[str, int]:
@@ -280,17 +290,25 @@ class Analyzer:
         }
 
     def _stats(
-        self, where: str = "eligible=1", params: tuple[Any, ...] = ()
+        self,
+        where: str = "eligible=1",
+        params: tuple[Any, ...] = (),
+        table: str = "costs",
     ) -> dict[str, Any]:
         n, gross, fee, net, wins, loss, positive = self.db.execute(
             "SELECT count(*),sum(gross),sum(fee),sum(net),"
-            "sum(max(net,0)),sum(max(-net,0)),sum(net>0) FROM costs WHERE " + where,
+            "sum(max(net,0)),sum(max(-net,0)),sum(net>0) FROM "
+            + table
+            + " WHERE "
+            + where,
             params,
         ).fetchone()
         median = None
         if n:
             median = self.db.execute(
-                "SELECT avg(net) FROM (SELECT net FROM costs WHERE "
+                "SELECT avg(net) FROM (SELECT net FROM "
+                + table
+                + " WHERE "
                 + where
                 + " ORDER BY net LIMIT ? OFFSET ?)",
                 (*params, 2 if n % 2 == 0 else 1, (n - 1) // 2),
@@ -470,6 +488,17 @@ def main() -> None:
     parser.add_argument("journal", type=Path)
     parser.add_argument("--features", type=Path)
     parser.add_argument("--state", required=True, type=Path)
+    parser.add_argument(
+        "--fee-source",
+        choices=("RESEARCH_SCENARIO", "ACCOUNT_OBSERVED"),
+        default="RESEARCH_SCENARIO",
+    )
+    parser.add_argument("--account-fees", type=Path)
+    parser.add_argument(
+        "--checkpoint",
+        action="store_true",
+        help="print a one-line diagnostic status and exit zero",
+    )
     args = parser.parse_args()
     # Refuse producer state/lock names before opening SQLite, including symlinks.
     inputs = [p.resolve() for p in (args.journal, args.features) if p is not None]
@@ -478,16 +507,29 @@ def main() -> None:
         parser.error("state must be a separate analyzer file, never producer sidecars")
     if state.parent == args.journal.resolve().parent:
         parser.error("keep analyzer state outside the production data directory")
-    analyzer = Analyzer(state)
+    analyzer: Analyzer | None = None
     try:
+        analyzer = Analyzer(state)
         scan = {"cost": analyzer.ingest(args.journal, "cost")}
         if args.features:
             scan["features"] = analyzer.ingest(args.features, "features")
-        report = analyzer.report()
+        from .cost_aware_quality import checkpoint_line, quality_report
+
+        report = quality_report(analyzer, args.fee_source, args.account_fees)
         report["scan"] = scan
-        print(json.dumps(report, indent=2, allow_nan=False))
+        print(
+            checkpoint_line(report)
+            if args.checkpoint
+            else json.dumps(report, indent=2, allow_nan=False)
+        )
+    except (OSError, ValueError, sqlite3.Error):
+        if not args.checkpoint:
+            raise
+        # Never echo exception text: paths/configuration can contain secrets.
+        print("UNKNOWN analyzer_error decision_evaluable=false")
     finally:
-        analyzer.close()
+        if analyzer is not None:
+            analyzer.close()
 
 
 if __name__ == "__main__":
