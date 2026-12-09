@@ -546,6 +546,11 @@ class LiveShadowPipeline:
             return
         self._background_error = None
         self._queue = asyncio.Queue(maxsize=self._config.queue_capacity)
+        if self._cost_aware_execution is not None:
+            try:
+                self._cost_aware_execution.start()
+            except (OSError, RuntimeError, ValueError) as exc:
+                self._record_cost_aware_error(exc)
         if self._dynamic_targets is not None:
             self._target_refresh_stop.clear()
             await self.refresh_targets()

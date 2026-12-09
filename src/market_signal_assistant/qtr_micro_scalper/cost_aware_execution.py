@@ -461,6 +461,28 @@ class CostAwareExecutionShadowRuntime:
     def protected_symbols(self) -> tuple[str, ...]:
         return self._snapshot.protected_symbols
 
+    def start(self) -> None:
+        """Resume a cleanly stopped observer at the pipeline lifecycle boundary."""
+        if not self._closed:
+            return
+        if self._worker.is_alive():
+            raise RuntimeError("Cost-aware previous worker still running")
+        if self._failed.is_set():
+            raise RuntimeError("Cost-aware failed worker requires explicit recovery")
+        # The old worker has released its writer lock. Retain lifecycle identity
+        # and durable dedup, but never price across the collector downtime.
+        self._invalidate()
+        self._quotes.clear()
+        self._floors.clear()
+        self._provenance.clear()
+        self._journal = None
+        self._stop.clear()
+        self._closed = False
+        self._worker = threading.Thread(
+            target=self._run, name="cost-aware-shadow", daemon=True
+        )
+        self._worker.start()
+
     def flush(self, timeout: float = 5.0) -> None:
         """Explicit testing/shutdown barrier; never invoked by a decision hook."""
         if self._failed.is_set():
