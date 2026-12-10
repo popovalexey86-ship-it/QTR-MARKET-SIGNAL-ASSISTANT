@@ -99,6 +99,16 @@ TargetProvider: TypeAlias = Callable[[str, datetime], ScalperTarget | None]
 OrderBookStateProvider: TypeAlias = Callable[[str], OrderBookState]
 
 
+class PipelineErrorReason(StrEnum):
+    TARGET_REFRESH_FAILURE = "target_refresh_failure"
+    ENQUEUE_BEFORE_START = "enqueue_before_start"
+    MARKET_QUEUE_FULL = "market_queue_full"
+    UNSUPPORTED_SYMBOL = "unsupported_symbol"
+    PERSISTENCE_FAILURE = "persistence_failure"
+    ISOLATED_PROCESSING_FAILURE = "isolated_processing_failure"
+    BACKGROUND_TASK_FAILURE = "background_task_failure"
+
+
 class PipelineEventType(StrEnum):
     MARKET_DATA_RECEIVED = "MARKET_DATA_RECEIVED"
     SNAPSHOT_READY = "SNAPSHOT_READY"
@@ -211,6 +221,10 @@ class LiveShadowPipelineMetrics:
     cost_aware_dropped_commands: int = 0
     cost_aware_errors: int = 0
     cost_aware_warning: str | None = None
+    # Process-local diagnostics v1; fixed cardinality, no event/exception payloads.
+    error_reason_counts: tuple[tuple[PipelineErrorReason, int], ...] = ()
+    last_error_reason: PipelineErrorReason | None = None
+    last_error_exception: str = "NONE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +321,9 @@ class LiveShadowPipeline:
         self._journal_updates = 0
         self._stale = 0
         self._errors = 0
+        self._error_reason_counts = dict.fromkeys(PipelineErrorReason, 0)
+        self._last_error_reason: PipelineErrorReason | None = None
+        self._last_error_exception = "NONE"
         self._queue: asyncio.Queue[_QueuedEvent] | None = None
         self._worker: asyncio.Task[None] | None = None
         self._target_refresh_task: asyncio.Task[None] | None = None
@@ -536,8 +553,10 @@ class LiveShadowPipeline:
             except TimeoutError:
                 try:
                     await self.refresh_targets()
-                except (OSError, RuntimeError, TypeError, ValueError):
-                    self._errors += 1
+                except (OSError, RuntimeError, TypeError, ValueError) as exc:
+                    self._record_pipeline_error(
+                        PipelineErrorReason.TARGET_REFRESH_FAILURE, exc
+                    )
             else:
                 return
 
@@ -641,14 +660,14 @@ class LiveShadowPipeline:
     ) -> None:
         queue = self._queue
         if queue is None:
-            self._errors += 1
+            self._record_pipeline_error(PipelineErrorReason.ENQUEUE_BEFORE_START)
             return
         if self._background_error is not None:
             raise RuntimeError(self._background_error)
         try:
             queue.put_nowait(_QueuedEvent(event, already_applied))
         except asyncio.QueueFull as exc:
-            self._errors += 1
+            self._record_pipeline_error(PipelineErrorReason.MARKET_QUEUE_FULL, exc)
             self._background_error = "Live shadow market-data queue is full."
             raise RuntimeError(self._background_error) from exc
 
@@ -663,7 +682,8 @@ class LiveShadowPipeline:
             symbol_lock = self._symbol_locks.get(symbol)
             if symbol_lock is None:
                 retired = symbol in self._retired_symbols
-                self._errors += int(not retired)
+                if not retired:
+                    self._record_pipeline_error(PipelineErrorReason.UNSUPPORTED_SYMBOL)
                 return PipelineProcessResult(
                     symbol=symbol,
                     accepted=False,
@@ -683,7 +703,9 @@ class LiveShadowPipeline:
             try:
                 return self._process_locked(event, already_applied=already_applied)
             except OSError as exc:
-                self._errors += 1
+                self._record_pipeline_error(
+                    PipelineErrorReason.PERSISTENCE_FAILURE, exc
+                )
                 self._background_error = (
                     f"Critical shadow persistence failure: {type(exc).__name__}: {exc}"
                 )
@@ -698,7 +720,9 @@ class LiveShadowPipeline:
                     error=str(exc),
                 )
             except (KeyError, RuntimeError, TypeError, ValueError) as exc:
-                self._errors += 1
+                self._record_pipeline_error(
+                    PipelineErrorReason.ISOLATED_PROCESSING_FAILURE, exc
+                )
                 return PipelineProcessResult(
                     symbol=symbol,
                     accepted=False,
@@ -753,6 +777,9 @@ class LiveShadowPipeline:
             journal_updates=self._journal_updates,
             stale_data_suppressed=self._stale,
             errors=self._errors,
+            error_reason_counts=tuple(self._error_reason_counts.items()),
+            last_error_reason=self._last_error_reason,
+            last_error_exception=self._last_error_exception,
             active_symbols=len(self._symbols),
             target_refreshes=targets.target_refreshes if targets else 0,
             eligible_verified_symbols=(
@@ -849,6 +876,26 @@ class LiveShadowPipeline:
             finally:
                 queue.task_done()
 
+    def _record_pipeline_error(
+        self, reason: PipelineErrorReason, exception: BaseException | None = None
+    ) -> None:
+        # Never retain exception objects, messages, symbols, or traceback frames.
+        self._errors += 1
+        self._error_reason_counts[reason] += 1
+        self._last_error_reason = reason
+        self._last_error_exception = "NONE" if exception is None else "OTHER"
+        for kind in (
+            asyncio.QueueFull,
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            RuntimeError,
+        ):
+            if issubclass(type(exception), kind):
+                self._last_error_exception = kind.__name__
+                break
+
     def background_error(self) -> str | None:
         return self._background_error
 
@@ -866,7 +913,9 @@ class LiveShadowPipeline:
             message = f"Critical {name} stopped unexpectedly."
         else:
             message = f"Critical {name} failed: {type(exception).__name__}: {exception}"
-        self._errors += 1
+        self._record_pipeline_error(
+            PipelineErrorReason.BACKGROUND_TASK_FAILURE, exception
+        )
         self._background_error = message
 
     @staticmethod

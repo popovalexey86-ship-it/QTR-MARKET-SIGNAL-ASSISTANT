@@ -291,6 +291,18 @@ def format_cli_report(
         observation.summary.text,
     ]
     cost = service_metrics.pipeline
+    reason_counts = " ".join(
+        f"{reason.value}={count}" for reason, count in cost.error_reason_counts
+    )
+    lines.extend(
+        (
+            "",
+            "Pipeline error telemetry v1 (process-local):",
+            f"total={cost.errors} " + (reason_counts or "reason_counts=UNAVAILABLE"),
+            f"last_reason={cost.last_error_reason or 'NONE'} "
+            f"exception_class={cost.last_error_exception}",
+        )
+    )
     if cost.cost_aware_enabled:
         lines.extend(
             (
