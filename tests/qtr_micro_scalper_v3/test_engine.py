@@ -203,3 +203,50 @@ def test_optional_runner_starts_only_after_primary_target_covers_costs() -> None
     assert update.trade.stage is V3TradeStage.RUNNER
     assert update.trade.primary_exit_at is not None
     assert update.trade.runner_stop_price > update.trade.entry_price
+
+
+@pytest.mark.parametrize("direction", (ImpulseDirection.LONG, ImpulseDirection.SHORT))
+@pytest.mark.parametrize(
+    ("reason", "seconds", "directional_failure"),
+    (
+        (V3ExitReason.TIME_STOP, 91, False),
+        (V3ExitReason.DIRECTIONAL_FAILURE, 11, True),
+    ),
+)
+def test_runner_generic_terminal_preserves_primary_pnl(
+    direction: ImpulseDirection,
+    reason: V3ExitReason,
+    seconds: int,
+    directional_failure: bool,
+) -> None:
+    engine = CashScalperEngine(CashScalperConfig(runner_fraction=0.2))
+    trade = engine.open_shadow_trade(engine.evaluate(snapshot(direction)))
+    sign = 1.0 if direction is ImpulseDirection.LONG else -1.0
+    primary_price = trade.entry_price * (1.0 + sign * 0.004)
+    runner = engine.manage(
+        trade,
+        V3PriceObservation(trade.symbol, NOW + timedelta(seconds=10), primary_price),
+    ).trade
+    assert runner.stage is V3TradeStage.RUNNER
+    assert runner.gross_return_pct == pytest.approx(0.32)
+    assert runner.remaining_fraction == pytest.approx(0.2)
+
+    runner_price = trade.entry_price * (1.0 + sign * 0.0025)
+    closed = engine.manage(
+        runner,
+        V3PriceObservation(
+            trade.symbol,
+            NOW + timedelta(seconds=seconds),
+            runner_price,
+            directional_failure=directional_failure,
+        ),
+    ).trade
+    assert closed.stage is V3TradeStage.CLOSED
+    assert closed.exit_reason is reason
+    assert closed.remaining_fraction == 0.0
+    assert closed.primary_exit_at == runner.primary_exit_at
+    assert closed.gross_return_pct == pytest.approx(0.37)
+    assert closed.transaction_cost_pct == pytest.approx(trade.round_trip_cost_pct)
+    assert closed.net_return_pct == pytest.approx(
+        0.37 - trade.round_trip_cost_pct
+    )

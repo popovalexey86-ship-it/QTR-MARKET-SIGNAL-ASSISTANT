@@ -377,6 +377,10 @@ def _close(
     observation: V3PriceObservation,
     reason: V3ExitReason,
 ) -> V3ShadowTrade:
+    # Preserve the already realized primary leg when a generic terminal
+    # condition (time stop or directional failure) closes a runner.
+    if trade.stage is V3TradeStage.RUNNER:
+        return _close_runner(trade, observation, reason)
     gross = _directional_return_pct(
         trade.direction, trade.entry_price, observation.price
     )
